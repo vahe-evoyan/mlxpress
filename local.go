@@ -97,7 +97,13 @@ func deleteModel(id string) error {
 	if err := os.RemoveAll(repoDir(id)); err != nil {
 		return err
 	}
-	shared := filepath.Join(hubDir(), "blobs") + string(os.PathSeparator)
+	// blobTargets are fully resolved, so resolve the prefix too (a symlinked
+	// cache path would otherwise never match and orphaned blobs would leak)
+	shared := filepath.Join(hubDir(), "blobs")
+	if r, err := filepath.EvalSymlinks(shared); err == nil {
+		shared = r
+	}
+	shared += string(os.PathSeparator)
 	for _, t := range mine {
 		if !used[t] && strings.HasPrefix(t, shared) {
 			_ = os.Remove(t)
