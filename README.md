@@ -1,8 +1,43 @@
-# mlxpress
+<p align="center">
+  <img src="site/assets/icon.png" width="128" height="128" alt="MLXpress icon">
+</p>
 
-Website: https://vahe-evoyan.github.io/mlxpress/ · Install the app: `brew install --cask vahe-evoyan/tap/mlxpress`
+<h1 align="center">MLXpress</h1>
 
-A terminal UI and command-line tool that downloads MLX models from Hugging Face and adds them to OpenCode's local `mlx` provider (served by the `mlx_lm.server` launchd agent at `http://127.0.0.1:8090/v1`).
+<p align="center">
+  Local LLMs on your Mac, one click away.<br>
+  Find MLX models on Hugging Face, download them, serve them with <code>mlx-lm</code> and use them from OpenCode.
+</p>
+
+<p align="center">
+  <a href="https://github.com/vahe-evoyan/mlxpress/actions/workflows/ci.yml"><img src="https://github.com/vahe-evoyan/mlxpress/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/vahe-evoyan/mlxpress/actions/workflows/ci.yml"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fvahe-evoyan%2Fmlxpress%2Fbadges%2Fcoverage.json" alt="Coverage"></a>
+  <a href="https://github.com/vahe-evoyan/mlxpress/releases/latest"><img src="https://img.shields.io/github/v/release/vahe-evoyan/mlxpress?label=release" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/macOS-26%2B%20%C2%B7%20Apple%20silicon-black?logo=apple" alt="macOS 26+ on Apple silicon">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+</p>
+
+<p align="center">
+  <a href="https://vahe-evoyan.github.io/mlxpress/">Website</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#use">Use</a> ·
+  <a href="#development">Development</a>
+</p>
+
+MLXpress has two parts:
+
+- **The app**: a menu bar app (`app/`, SwiftUI) to discover, download and test models, and to run the `mlx_lm.server` launchd agent at `http://127.0.0.1:8090/v1`.
+- **The engine**: `mlxpress`, a Go CLI and terminal UI that does the work. The app calls it with `--json`, and you can use it on its own.
+
+## Install
+
+```sh
+brew install --cask vahe-evoyan/tap/mlxpress
+```
+
+This installs the notarized app, the `mlxpress` CLI and [uv](https://github.com/astral-sh/uv). Open MLXpress and click **Set Up MLXpress**: it installs the latest released mlx-lm as a uv tool, with no administrator password. On the command line, `mlxpress setup` does the same.
+
+Requires a Mac with Apple silicon and macOS 26 or later.
 
 ## Use
 
@@ -36,7 +71,7 @@ TUI keys:
   - Existing settings and key order are kept, and the previous file is saved as `opencode.json.bak`.
   - Restart OpenCode to see the new model.
 - **Deleting** a model also removes its shared blobs in `hub/blobs/`, unless another repo links to them.
-- **Switching models** doesn't need a server restart: `mlx_lm.server` loads whichever downloaded model a request names, one at a time. To change the server's default model, edit `--model` in `~/Library/LaunchAgents/com.local.mlx-lm-server.plist`.
+- **Switching models** doesn't need a server restart: `mlx_lm.server` loads whichever downloaded model a request names, one at a time. `mlxpress set-default <repo>` (or the app's Server pane) changes the model it loads at start. On a fresh Mac, the first `set-default` creates the launchd agent `~/Library/LaunchAgents/com.local.mlx-lm-server.plist`.
 
 ## Build
 
@@ -44,7 +79,7 @@ TUI keys:
 go build -ldflags="-s -w" -o mlxpress . && cp mlxpress ~/.local/bin/
 ```
 
-Environment variables: `HF_HOME`, `HF_HUB_CACHE`, `HF_TOKEN`, `MLXPRESS_OPENCODE_CONFIG`, `MLXPRESS_PYTHON`.
+Environment variables: `HF_HOME`, `HF_HUB_CACHE`, `HF_TOKEN`, `MLXPRESS_OPENCODE_CONFIG`, `MLXPRESS_PYTHON`, `MLXPRESS_UV`.
 
 ## Development
 
@@ -58,8 +93,16 @@ scripts/mutation.sh        # mutation testing (Gremlins): release-time only
 
 CI (`.github/workflows`):
 
-- `ci` runs on every PR and every push to main: the engine gate and app bundle build on the Xcode 27 macOS runner. The bundle is uploaded as an artifact.
+- `ci` runs on every PR and every push to main: the engine gate and app bundle build on the Xcode 27 macOS runner. The bundle is uploaded as an artifact. On main it also publishes the coverage badge to the `badges` branch.
+- `release` runs on a `vX.Y.Z` tag: Developer ID signing, notarization and the GitHub release. The [Homebrew cask](https://github.com/vahe-evoyan/homebrew-tap) follows it.
+- `pages` deploys the website in `site/`.
 - `pr-body` checks that PR descriptions follow the `pr` skill template (Summary / Evidence / Merge Danger).
 - `mutation` is run by hand once per release: `gh workflow run mutation.yml`.
 
 Project skills for coding agents are in `.claude/skills/`: `pr`, `verify-mlxpress`, `tdd`, `interrogate`, `release`, and three verification principles. `pr` is adapted from [Matt Pocock's skills](https://github.com/mattpocock/skills). The verification set is adapted from poteto's [pstack](https://github.com/cursor/plugins/tree/main/pstack) and [verification-skill-example](https://github.com/poteto/verification-skill-example). All three are MIT licensed.
+
+## License
+
+MLXpress is released under the [MIT License](LICENSE). The vendored agent skills keep their own MIT licenses: [`.claude/skills/LICENSE-mattpocock-skills`](.claude/skills/LICENSE-mattpocock-skills) and [`.claude/skills/LICENSE-pstack`](.claude/skills/LICENSE-pstack).
+
+MLXpress is not affiliated with Apple or Hugging Face. Models you download keep their own licenses; check each model card.
