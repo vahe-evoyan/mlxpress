@@ -19,7 +19,7 @@ setup.go       first-run setup: find uv, install mlx-lm as a uv tool, Metal chec
 opencode.go    OpenCode provider registration in opencode.json
 server.go      launchd agent control, plist readers, chat smoke test
 app/           SwiftPM menu bar app (Sources/MLXpress/*.swift, Assets.xcassets)
-scripts/       verify.sh, build-app.sh, mutation.sh, check-agent-config.sh
+scripts/       verify.sh, build-app.sh, notarize.sh, mutation.sh, check-agent-config.sh
 .claude/skills project skills (see below)
 ```
 
@@ -59,7 +59,7 @@ Write every PR body with the skill `pr`: **Summary** (a diagram or diff-sketch, 
 
 ## Releases
 
-Run the skill `release`. Mutation testing (`.github/workflows/mutation.yml`, run by hand) is part of every release and runs only then. It is too slow and noisy for PR CI.
+Run the skill `release`. Releases are Developer ID signed and notarized by `.github/workflows/release.yml` on a tag push, and ship through the Homebrew cask in `vahe-evoyan/homebrew-tap`. Mutation testing (`.github/workflows/mutation.yml`, run by hand) is part of every release and runs only then. It is too slow and noisy for PR CI.
 
 ## Skills
 

@@ -39,6 +39,7 @@ done < <(find AGENTS.md GLOSSARY.md .claude/skills -name '*.md' 2>/dev/null)
 # commands the skills promise
 for s in scripts/verify.sh scripts/build-app.sh scripts/mutation.sh scripts/check-agent-config.sh \
          .github/workflows/ci.yml .github/workflows/mutation.yml .github/workflows/pr-body.yml \
+         .github/workflows/release.yml scripts/notarize.sh \
          .github/pull_request_template.md; do
   [ -e "$s" ] || err "missing $s"
 done
