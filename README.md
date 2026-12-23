@@ -43,3 +43,20 @@ go build -ldflags="-s -w" -o mlxpress . && cp mlxpress ~/.local/bin/
 
 Environment variables: `HF_HOME`, `HF_HUB_CACHE`, `HF_TOKEN`, `MLXPRESS_OPENCODE_CONFIG`, `MLXPRESS_PYTHON`.
 
+## Development
+
+There is also a menu bar app in `app/`; `scripts/build-app.sh --install` builds and installs both. Agents and humans share the same guide, [AGENTS.md](AGENTS.md).
+
+```sh
+scripts/verify.sh          # gofmt, golangci-lint, vet, race tests, agent-config lint (= CI)
+scripts/verify.sh --app    # plus the app bundle
+scripts/mutation.sh        # mutation testing (Gremlins): release-time only
+```
+
+CI (`.github/workflows`):
+
+- `ci` runs on every PR and every push to main: the engine gate on macOS 26, plus an app bundle build on Xcode 27. The bundle is uploaded as an artifact.
+- `pr-body` checks that PR descriptions follow the `pr` skill template (Summary / Evidence / Merge Danger).
+- `mutation` is run by hand once per release: `gh workflow run mutation.yml`.
+
+Project skills for coding agents are in `.claude/skills/`: `pr`, `verify-mlxpress`, `tdd`, `interrogate`, `release`, and three verification principles. `pr` is adapted from [Matt Pocock's skills](https://github.com/mattpocock/skills). The verification set is adapted from poteto's [pstack](https://github.com/cursor/plugins/tree/main/pstack) and [verification-skill-example](https://github.com/poteto/verification-skill-example). All three are MIT licensed.

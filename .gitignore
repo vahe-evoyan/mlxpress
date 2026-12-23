@@ -1,3 +1,4 @@
 /mlxpress
 /dist/
 /app/.build/
+.claude/settings.local.json
