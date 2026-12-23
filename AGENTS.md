@@ -15,6 +15,7 @@ tui.go         Bubble Tea TUI (search, local, detail screens)
 hf.go          Hugging Face API: search, repo detail, config.json -> ArchInfo
 download.go    `hf download` subprocess, progress, cancel/resume
 local.go       HF cache scan, completeness, delete, mlx-lm support check
+setup.go       first-run setup: find uv, install mlx-lm as a uv tool, Metal check
 opencode.go    OpenCode provider registration in opencode.json
 server.go      launchd agent control, plist readers, chat smoke test
 app/           SwiftPM menu bar app (Sources/MLXpress/*.swift, Assets.xcassets)
@@ -36,7 +37,7 @@ The app build needs full Xcode, not just the Command Line Tools: `build-app.sh` 
 
 ## Hard rules
 
-- **Never touch the user's real state from tests or experiments.** The real state is `~/.config/opencode/opencode.json`, `~/Library/LaunchAgents/com.local.mlx-lm-server.plist` and `~/.cache/huggingface/hub`. Tests point the engine elsewhere with `MLXPRESS_OPENCODE_CONFIG`, `HF_HUB_CACHE`, `HOME` and `MLXPRESS_PYTHON`. If a manual check must use real state, back it up first and restore it byte for byte.
+- **Never touch the user's real state from tests or experiments.** The real state is `~/.config/opencode/opencode.json`, `~/Library/LaunchAgents/com.local.mlx-lm-server.plist` and `~/.cache/huggingface/hub`. Tests point the engine elsewhere with `MLXPRESS_OPENCODE_CONFIG`, `HF_HUB_CACHE`, `HOME`, `MLXPRESS_PYTHON` and `MLXPRESS_UV`. If a manual check must use real state, back it up first and restore it byte for byte.
 - **Deleting a model is a one-way door.** Downloads are tens of GB. Never run `delete` or `x` on a model you didn't create for the test.
 - **Engine first.** Logic goes in Go behind a `--json` command. Swift only renders it and calls the engine.
 - **No mlx-lm from unreleased branches.** Wait for official releases of mlx-lm and of model families.
