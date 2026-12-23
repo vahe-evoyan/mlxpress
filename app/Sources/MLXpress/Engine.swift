@@ -15,6 +15,27 @@ struct ServerStatus: Decodable, Equatable {
     var plistPath: String
     var logPath: String
     var version: String
+    /// nil from engines older than first-run setup; treat as ready
+    var setupReady: Bool?
+}
+
+struct SetupInfo: Decodable, Equatable {
+    var ready: Bool
+    var uv: String
+    var mlxLm: String
+    var hf: Bool
+    var server: Bool
+    var opencode: Bool
+    var missing: [String]
+}
+
+struct SetupEvent: Decodable {
+    var event: String
+    var step: String?
+    var state: String?
+    var message: String?
+    var error: String?
+    var setup: SetupInfo?
 }
 
 struct LocalModel: Decodable, Identifiable, Equatable {

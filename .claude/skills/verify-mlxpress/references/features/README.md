@@ -13,6 +13,7 @@ A behavior-level inventory. Agents use it to decide what to drive and what evide
 
 Walk top to bottom for a broad regression, then finish with [journeys](journeys.md).
 
+- [setup](setup.md): First-run welcome screen, `mlxpress setup`, the first server plist.
 - [menu-bar](menu-bar.md): The menu bar extra, its icon states and menu items.
 - [window-chrome](window-chrome.md): The main window, sidebar navigation, Cmd+Tab and Dock behavior, app icon.
 - [library](library.md): Downloaded models: rows, badges, the OpenCode toggle, Test, the `…` menu, delete.

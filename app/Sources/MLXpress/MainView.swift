@@ -43,6 +43,16 @@ struct MainView: View {
     @State private var pane: Pane? = Pane(rawValue: ProcessInfo.processInfo.environment["MLXPRESS_PANE"] ?? "") ?? .library
 
     var body: some View {
+        if state.needsSetup {
+            SetupView(state: state)
+                .onAppear { WindowPresence.show() }
+                .onDisappear { WindowPresence.hide() }
+        } else {
+            library
+        }
+    }
+
+    private var library: some View {
         NavigationSplitView {
             List(selection: $pane) {
                 ForEach(Pane.allCases) { p in

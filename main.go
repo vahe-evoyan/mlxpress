@@ -19,6 +19,8 @@ const usage = `mlxpress - run local MLX models and use them from OpenCode
 
 Usage:
   mlxpress                       open the terminal UI
+  mlxpress setup                 install mlx-lm (via uv) on a new Mac; safe to rerun
+                                 (--check only reports what is missing)
   mlxpress status                server state, default model, mlx-lm version
   mlxpress search <query>        search MLX models on Hugging Face
   mlxpress info <repo>           size, architecture, mlx-lm support, memory fit
@@ -34,7 +36,8 @@ Usage:
 
 Add --json to any command for machine-readable output (pull streams events).
 
-Env: HF_HOME / HF_HUB_CACHE, HF_TOKEN, MLXPRESS_OPENCODE_CONFIG, MLXPRESS_PYTHON
+Env: HF_HOME / HF_HUB_CACHE, HF_TOKEN, MLXPRESS_OPENCODE_CONFIG, MLXPRESS_PYTHON,
+     MLXPRESS_UV
 `
 
 var jsonOut bool
@@ -66,6 +69,8 @@ func main() {
 		}
 	}
 	switch args[0] {
+	case "setup":
+		cliSetup(len(args) > 1 && args[1] == "--check")
 	case "status":
 		cliStatus()
 	case "search":
@@ -178,6 +183,7 @@ type statusJSON struct {
 	PlistPath      string `json:"plist_path"`
 	LogPath        string `json:"log_path"`
 	Version        string `json:"version"`
+	SetupReady     bool   `json:"setup_ready"`
 }
 
 func cliStatus() {
@@ -186,6 +192,7 @@ func cliStatus() {
 		DefaultModel: serverDefaultModel(), MLXVersion: mlxVersion(), RAM: totalRAM(),
 		DiskFree: freeDisk(), HubDir: hubDir(), OpenCodeConfig: ocPath(), Version: version,
 		PlistPath: plistPath(), LogPath: plistKey("StandardOutPath"),
+		SetupReady: setupState().Ready,
 	}
 	if jsonOut {
 		emit(s)

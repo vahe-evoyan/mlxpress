@@ -119,6 +119,13 @@ func setDefaultModel(id string) error {
 	if !ok || lm.Partial {
 		return fmt.Errorf("%s is not fully downloaded", id)
 	}
+	created, err := ensurePlist(id)
+	if err != nil {
+		return err
+	}
+	if created {
+		return serverRestart()
+	}
 	p := plistPath()
 	b, err := os.ReadFile(p)
 	if err != nil {
@@ -135,6 +142,69 @@ func setDefaultModel(id string) error {
 	}
 	return serverRestart()
 }
+
+// ensurePlist writes the launchd agent for mlx_lm.server on a Mac that has none
+// yet, serving model on 127.0.0.1:8090. It reports whether it created the file;
+// an existing plist is never touched here.
+func ensurePlist(model string) (bool, error) {
+	p := plistPath()
+	if _, err := os.Stat(p); err == nil {
+		return false, nil
+	}
+	server := uvToolBin("mlx_lm.server")
+	if !isExecutable(server) {
+		return false, fmt.Errorf("mlx_lm.server not found; run `mlxpress setup` first")
+	}
+	logPath := filepath.Join(home(), "Library", "Logs", "mlx-lm-server.log")
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		return false, err
+	}
+	if err := os.MkdirAll(filepath.Dir(logPath), 0o755); err != nil {
+		return false, err
+	}
+	return true, os.WriteFile(p, []byte(fmt.Sprintf(plistTemplate, launchdLabel, xmlEsc(server), xmlEsc(model), xmlEsc(logPath), xmlEsc(logPath))), 0o644)
+}
+
+func xmlEsc(s string) string {
+	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(s)
+}
+
+const plistTemplate = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>%s</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>%s</string>
+    <string>--model</string>
+    <string>%s</string>
+    <string>--host</string>
+    <string>127.0.0.1</string>
+    <string>--port</string>
+    <string>8090</string>
+    <string>--max-tokens</string>
+    <string>8192</string>
+    <string>--prompt-cache-size</string>
+    <string>4</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HF_HUB_OFFLINE</key>
+    <string>1</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>%s</string>
+  <key>StandardErrorPath</key>
+  <string>%s</string>
+</dict>
+</plist>
+`
 
 func mlxVersion() string {
 	m, _ := filepath.Glob(filepath.Join(filepath.Dir(filepath.Dir(mlxPython())), "lib", "python*", "site-packages", "mlx_lm-*.dist-info"))

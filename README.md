@@ -5,6 +5,7 @@ A terminal UI and command-line tool that downloads MLX models from Hugging Face 
 ## Use
 
 ```sh
+mlxpress setup                # first run: install mlx-lm with uv (safe to rerun)
 mlxpress                      # TUI: 1 = search Hugging Face, 2 = local models
 mlxpress search qwen4 4bit    # search MLX repos
 mlxpress info <repo>          # size, architecture, mlx-lm support, context
