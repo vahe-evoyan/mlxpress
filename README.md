@@ -1,5 +1,7 @@
 # mlxpress
 
+Website: https://vahe-evoyan.github.io/mlxpress/ · Install the app: `brew install --cask vahe-evoyan/tap/mlxpress`
+
 A terminal UI and command-line tool that downloads MLX models from Hugging Face and adds them to OpenCode's local `mlx` provider (served by the `mlx_lm.server` launchd agent at `http://127.0.0.1:8090/v1`).
 
 ## Use

@@ -19,6 +19,7 @@ setup.go       first-run setup: find uv, install mlx-lm as a uv tool, Metal chec
 opencode.go    OpenCode provider registration in opencode.json
 server.go      launchd agent control, plist readers, chat smoke test
 app/           SwiftPM menu bar app (Sources/MLXpress/*.swift, Assets.xcassets)
+site/          landing page (GitHub Pages, deployed by pages.yml from main)
 scripts/       verify.sh, build-app.sh, notarize.sh, mutation.sh, check-agent-config.sh
 .claude/skills project skills (see below)
 ```

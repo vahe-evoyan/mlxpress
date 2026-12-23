@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MLXpress: local LLMs on your Mac, one click away</title>
+<meta name="description" content="MLXpress is a free menu bar app for Apple silicon. Find MLX models on Hugging Face, download them, serve them with mlx-lm and use them from OpenCode.">
+<meta property="og:title" content="MLXpress">
+<meta property="og:description" content="Local LLMs on your Mac, one click away. Find, download, serve and use MLX models from the menu bar.">
+<meta property="og:image" content="assets/discover.jpg">
+<meta name="theme-color" content="#7b3fe4">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/icon.png">
+<style>
+  :root {
+    --bg: #fbfaff;
+    --fg: #17131f;
+    --muted: #625c70;
+    --card: #ffffff;
+    --line: rgba(23, 19, 31, .08);
+    --violet: #7b3fe4;
+    --pink: #d9468f;
+    --orange: #f07a3a;
+    --grad: linear-gradient(120deg, var(--violet), var(--pink) 55%, var(--orange));
+    --code: #f2eef9;
+    --shadow: 0 30px 80px -30px rgba(76, 36, 140, .35), 0 8px 24px -12px rgba(23, 19, 31, .18);
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f0c15;
+      --fg: #f3effa;
+      --muted: #a69fb5;
+      --card: #19151f;
+      --line: rgba(243, 239, 250, .09);
+      --code: #221c2b;
+      --shadow: 0 30px 80px -30px rgba(123, 63, 228, .45), 0 8px 24px -12px rgba(0, 0, 0, .6);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  /* nav */
+  nav { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; text-decoration: none; letter-spacing: -.01em; }
+  .brand img { width: 30px; height: 30px; }
+  .navlinks { display: flex; gap: 22px; font-size: 15px; }
+  .navlinks a { color: var(--muted); text-decoration: none; }
+  .navlinks a:hover { color: var(--fg); }
+
+  /* hero */
+  .hero { position: relative; text-align: center; padding: 56px 0 24px; }
+  .hero::before {
+    content: ""; position: absolute; inset: -80px -20% auto; height: 520px; z-index: -1;
+    background: radial-gradient(40% 55% at 30% 40%, rgba(123, 63, 228, .22), transparent 70%),
+                radial-gradient(35% 50% at 70% 35%, rgba(240, 122, 58, .18), transparent 70%),
+                radial-gradient(30% 45% at 50% 60%, rgba(217, 70, 143, .16), transparent 70%);
+    filter: blur(10px);
+  }
+  .hero .icon { width: 128px; height: 128px; filter: drop-shadow(0 18px 30px rgba(123, 63, 228, .35)); }
+  h1 { font-size: clamp(40px, 7vw, 72px); line-height: 1.02; letter-spacing: -.035em; margin: 22px 0 14px; font-weight: 800; }
+  h1 .g { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lede { font-size: clamp(18px, 2.4vw, 21px); color: var(--muted); max-width: 640px; margin: 0 auto 30px; }
+
+  .install {
+    display: inline-flex; align-items: center; gap: 4px; max-width: 100%;
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 6px 6px 6px 18px; box-shadow: var(--shadow);
+  }
+  .install code { font: 15px/1.4 ui-monospace, "SF Mono", Menlo, monospace; white-space: nowrap; overflow-x: auto; }
+  .install code .p { color: var(--muted); user-select: none; }
+  button.copy {
+    border: 0; cursor: pointer; font: 600 14px/1 inherit; font-family: inherit;
+    color: #fff; background: var(--grad); padding: 10px 14px; border-radius: 10px; margin-left: 10px;
+  }
+  button.copy:focus-visible { outline: 3px solid rgba(123, 63, 228, .45); outline-offset: 2px; }
+  .meta { margin-top: 16px; font-size: 14px; color: var(--muted); }
+  .meta a { color: var(--muted); }
+
+  /* screenshot */
+  .shot { margin: 56px auto 0; max-width: 980px; }
+  .shot img, .pair img {
+    width: 100%; height: auto; display: block; border-radius: 14px;
+    border: 1px solid var(--line); box-shadow: var(--shadow); background: var(--card);
+  }
+
+  /* sections */
+  section { padding: 96px 0 0; }
+  h2 { font-size: clamp(28px, 4vw, 40px); letter-spacing: -.025em; line-height: 1.1; margin: 0 0 12px; font-weight: 750; }
+  .sub { color: var(--muted); max-width: 620px; margin: 0 0 40px; }
+  .center { text-align: center; }
+  .center .sub { margin-left: auto; margin-right: auto; }
+
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 24px; }
+  .card h3 { margin: 14px 0 6px; font-size: 18px; letter-spacing: -.01em; }
+  .card p { margin: 0; color: var(--muted); font-size: 15.5px; }
+  .glyph {
+    width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center;
+    background: var(--grad); color: #fff;
+  }
+  .glyph svg { width: 22px; height: 22px; }
+
+  .steps { counter-reset: s; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .step { position: relative; padding: 24px; border-radius: 18px; border: 1px solid var(--line); background: var(--card); }
+  .step::before {
+    counter-increment: s; content: counter(s);
+    display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+    font-weight: 700; font-size: 15px; color: var(--violet); background: var(--code);
+  }
+  .step h3 { margin: 14px 0 6px; font-size: 18px; }
+  .step p { margin: 0; color: var(--muted); font-size: 15.5px; }
+
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: start; }
+  .pair figure { margin: 0; }
+  .pair figcaption { margin-top: 12px; color: var(--muted); font-size: 15px; }
+
+  pre {
+    background: var(--code); border-radius: 14px; padding: 18px 20px; overflow-x: auto;
+    font: 14.5px/1.65 ui-monospace, "SF Mono", Menlo, monospace; margin: 0;
+  }
+  pre .c { color: var(--muted); }
+
+  .faq { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 36px; }
+  .faq h3 { font-size: 17px; margin: 0 0 6px; }
+  .faq p { margin: 0; color: var(--muted); font-size: 15.5px; }
+  .faq code, .card code { white-space: nowrap; font: 14px ui-monospace, "SF Mono", Menlo, monospace; background: var(--code); padding: 1px 6px; border-radius: 6px; }
+
+  footer { padding: 96px 0 48px; color: var(--muted); font-size: 14px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+
+  @media (max-width: 860px) {
+    .grid, .steps, .pair, .faq { grid-template-columns: 1fr; }
+    .navlinks a.hide-sm { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="#"><img src="assets/icon.png" alt="">MLXpress</a>
+    <div class="navlinks">
+      <a class="hide-sm" href="#features">Features</a>
+      <a class="hide-sm" href="#how">How it works</a>
+      <a class="hide-sm" href="#faq">FAQ</a>
+      <a href="https://github.com/vahe-evoyan/mlxpress">GitHub</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <img class="icon" src="assets/icon.png" alt="MLXpress app icon">
+    <h1>Local LLMs on your Mac,<br><span class="g">one click away.</span></h1>
+    <p class="lede">MLXpress lives in your menu bar. Find a model on Hugging Face, download it, and it runs on your Mac's GPU with Apple's MLX, ready for OpenCode and any OpenAI-compatible client.</p>
+    <div class="install">
+      <code><span class="p">$ </span>brew install --cask vahe-evoyan/tap/mlxpress</code>
+      <button class="copy" type="button" data-copy="brew install --cask vahe-evoyan/tap/mlxpress">Copy</button>
+    </div>
+    <p class="meta">Free · Apple silicon · macOS 26 or later · <a href="https://github.com/vahe-evoyan/mlxpress/releases/latest">Release notes</a></p>
+    <div class="shot">
+      <img src="assets/discover.jpg" width="1600" height="1056" alt="MLXpress Discover pane: searching Hugging Face for SmolLM, with an inspector showing it runs on mlx-lm 0.32.2, fits in memory, and a Download button">
+    </div>
+  </header>
+
+  <section id="features">
+    <h2>Everything between “I saw a model” and “it's answering”.</h2>
+    <p class="sub">No Python environments to manage, no launchd files to write, no JSON to edit by hand.</p>
+    <div class="grid">
+      <div class="card">
+        <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></div>
+        <h3>Discover</h3>
+        <p>Search MLX builds on Hugging Face, sorted by downloads, with size, architecture, quantization and context length at a glance.</p>
+      </div>
+      <div class="card">
+        <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
+        <h3>Will it run?</h3>
+        <p>Before you download, MLXpress checks that your installed mlx-lm supports the architecture and that the model fits in your Mac's memory.</p>
+      </div>
+      <div class="card">
+        <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></div>
+        <h3>Downloads that resume</h3>
+        <p>Tens of gigabytes, retried on network errors and resumable after you stop them. Each new model gets a chat and tool-calling smoke test.</p>
+      </div>
+      <div class="card">
+        <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div>
+        <h3>A server that's just there</h3>
+        <p><code>mlx_lm.server</code> runs in the background on <code>127.0.0.1:8090</code>, starts at login, and switches models from the menu bar.</p>
+      </div>
+      <div class="card">
+        <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 9-4 3 4 3m8-6 4 3-4 3M14 5l-4 14"/></svg></div>
+        <h3>OpenCode, wired up</h3>
+        <p>Every downloaded model is registered as an OpenCode provider model. Toggle any of them on or off without touching <code>opencode.json</code>.</p>
+      </div>
+      <div class="card">
+        <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17 10 11 4 5"/><path d="M12 19h8"/></svg></div>
+        <h3>A CLI and TUI too</h3>
+        <p>The engine is a Go command-line tool, <code>mlxpress</code>, with a terminal UI and <code>--json</code> output for scripts and agents.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="how">
+    <h2>Three steps, about five minutes.</h2>
+    <p class="sub">The first run installs everything MLXpress needs, in your user account, without an administrator password.</p>
+    <div class="steps">
+      <div class="step">
+        <h3>Install</h3>
+        <p>One Homebrew command installs the notarized app, the <code>mlxpress</code> CLI and uv.</p>
+      </div>
+      <div class="step">
+        <h3>Set up</h3>
+        <p>Open MLXpress and click <b>Set Up</b>. It installs the latest released MLX-LM and checks your GPU.</p>
+      </div>
+      <div class="step">
+        <h3>Pick a model</h3>
+        <p>Download one from Discover, make it the default, and point OpenCode, or any OpenAI client, at it.</p>
+      </div>
+    </div>
+    <div class="pair" style="margin-top:40px">
+      <figure>
+        <img src="assets/welcome.jpg" width="1600" height="1056" alt="MLXpress welcome screen listing the setup steps: uv, MLX-LM, Metal GPU and OpenCode, with a Set Up MLXpress button" loading="lazy">
+        <figcaption>First run: one button installs MLX-LM with uv.</figcaption>
+      </figure>
+      <figure>
+        <img src="assets/server.jpg" width="1600" height="1056" alt="MLXpress Server pane: server running at 127.0.0.1:8090, mlx-lm version, memory, disk, the default model picker and the server's files" loading="lazy">
+        <figcaption>The Server pane: status, default model, and every file it uses.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>Use it from anywhere.</h2>
+    <p class="sub">The server speaks the OpenAI API, so the models work beyond OpenCode too.</p>
+    <pre><span class="c"># the model MLXpress serves by default</span>
+curl http://127.0.0.1:8090/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"messages":[{"role":"user","content":"Hello from my Mac"}]}'
+
+<span class="c"># or from the terminal</span>
+mlxpress search qwen 4bit
+mlxpress pull mlx-community/Qwen3-0.6B-4bit
+mlxpress set-default mlx-community/Qwen3-0.6B-4bit</pre>
+  </section>
+
+  <section id="faq">
+    <h2>Questions.</h2>
+    <p class="sub">The short answers. The <a href="https://github.com/vahe-evoyan/mlxpress#readme">README</a> has the long ones.</p>
+    <div class="faq">
+      <div>
+        <h3>What does it need?</h3>
+        <p>A Mac with Apple silicon and macOS 26 or later. Models need memory: a 4-bit 8B model wants about 6 GB, a 30B one about 20 GB. MLXpress tells you before you download.</p>
+      </div>
+      <div>
+        <h3>What does it install?</h3>
+        <p>The app, the <code>mlxpress</code> CLI, Homebrew's uv, and MLX-LM as a uv tool in <code>~/.local/share/uv/tools</code>. Models go to the standard Hugging Face cache.</p>
+      </div>
+      <div>
+        <h3>Does anything leave my Mac?</h3>
+        <p>Only requests to Hugging Face to search and download models, and, during setup, downloads of Python and MLX-LM by uv. Inference runs locally; MLXpress has no accounts, analytics or telemetry.</p>
+      </div>
+      <div>
+        <h3>Which models work?</h3>
+        <p>Anything MLX-LM can load: Qwen, Llama, Gemma, Mistral, DeepSeek, SmolLM and more. MLXpress only installs official MLX-LM releases.</p>
+      </div>
+      <div>
+        <h3>Is the app safe to open?</h3>
+        <p>Every release is signed with a Developer ID and notarized by Apple, and all of its source is on GitHub.</p>
+      </div>
+      <div>
+        <h3>How do I remove it?</h3>
+        <p><code>brew uninstall --cask --zap mlxpress</code> removes the app and stops the server. Your models stay; delete them in MLXpress first if you want the space back.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>MLXpress is made by <a href="https://github.com/vahe-evoyan">Vahe Evoyan</a>. Not affiliated with Apple or Hugging Face.</span>
+    <span><a href="https://github.com/vahe-evoyan/mlxpress">Source</a> · <a href="https://github.com/vahe-evoyan/mlxpress/issues">Issues</a> · <a href="https://github.com/vahe-evoyan/homebrew-tap">Homebrew tap</a></span>
+  </footer>
+</div>
+<script>
+  document.querySelectorAll("button.copy").forEach(function (b) {
+    b.addEventListener("click", function () {
+      navigator.clipboard.writeText(b.dataset.copy).then(function () {
+        b.textContent = "Copied";
+        setTimeout(function () { b.textContent = "Copy"; }, 1600);
+      });
+    });
+  });
+</script>
+</body>
+</html>
