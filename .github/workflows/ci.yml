@@ -16,9 +16,10 @@ permissions:
 jobs:
   # gofmt, golangci-lint, vet, race tests, agent-config lint: the same gate as
   # `scripts/verify.sh` locally. macOS because the engine uses darwin-only
-  # syscalls (hw.memsize, statfs).
+  # syscalls (hw.memsize, statfs). xcode-27 rather than macos-26: the
+  # macos-26 arm64 pool repeatedly failed to acquire a runner (2026-12-23).
   engine:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7

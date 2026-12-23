@@ -55,7 +55,7 @@ scripts/mutation.sh        # mutation testing (Gremlins): release-time only
 
 CI (`.github/workflows`):
 
-- `ci` runs on every PR and every push to main: the engine gate on macOS 26, plus an app bundle build on Xcode 27. The bundle is uploaded as an artifact.
+- `ci` runs on every PR and every push to main: the engine gate and app bundle build on the Xcode 27 macOS runner. The bundle is uploaded as an artifact.
 - `pr-body` checks that PR descriptions follow the `pr` skill template (Summary / Evidence / Merge Danger).
 - `mutation` is run by hand once per release: `gh workflow run mutation.yml`.
 
