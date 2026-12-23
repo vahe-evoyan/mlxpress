@@ -41,7 +41,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <dict>
   <key>CFBundleName</key><string>MLXpress</string>
   <key>CFBundleDisplayName</key><string>MLXpress</string>
-  <key>CFBundleIdentifier</key><string>local.mlxpress.app</string>
+  <key>CFBundleIdentifier</key><string>org.evoyan.mlxpress</string>
   <key>CFBundleExecutable</key><string>MLXpress</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
