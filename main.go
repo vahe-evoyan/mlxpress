@@ -394,7 +394,7 @@ func cliPull(id string, register bool) {
 		select {
 		case <-sig:
 			dl.Cancel()
-			<-done
+			<-done //nolint:errcheck // cancelled on purpose; its error is expected
 			if jsonOut {
 				emit(pullEvent{Event: "cancelled", ID: id})
 			} else {

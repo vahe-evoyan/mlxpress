@@ -1,0 +1,15 @@
+version: "2"
+linters:
+  # defaults (errcheck, govet, ineffassign, staticcheck, unused) plus:
+  enable:
+    - misspell
+    - unconvert
+  settings:
+    errcheck:
+      exclude-functions:
+        # closing a read-only body or file can't lose data
+        - (io.Closer).Close
+        - (*os.File).Close
+formatters:
+  enable:
+    - gofmt
