@@ -1,0 +1,25 @@
+name: pr-body
+
+# Every PR body must follow the `pr` skill template (.claude/skills/pr):
+# Summary / Evidence / Merge Danger with Door and Blast Radius filled in.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  pr-body:
+    if: github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/check-pr-body.sh
+          sparse-checkout-cone-mode: false
+      - name: Check PR body
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: printf '%s\n' "$BODY" | scripts/check-pr-body.sh

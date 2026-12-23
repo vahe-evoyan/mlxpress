@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(scripts/verify.sh)",
+      "Bash(scripts/verify.sh --app)",
+      "Bash(scripts/check-agent-config.sh)",
+      "Bash(scripts/check-pr-body.sh)",
+      "Bash(scripts/build-app.sh)",
+      "Bash(.claude/skills/verify-mlxpress/scripts/doctor.sh)",
+      "Bash(.claude/skills/verify-mlxpress/scripts/shot.sh:*)",
+      "Bash(go test:*)",
+      "Bash(go vet:*)",
+      "Bash(go build:*)",
+      "Bash(golangci-lint run:*)",
+      "Bash(gh run list:*)",
+      "Bash(gh run view:*)",
+      "Bash(gh pr view:*)",
+      "Bash(gh pr checks:*)"
+    ],
+    "deny": [
+      "Bash(mlxpress delete:*)",
+      "Bash(*mlxpress-cli delete:*)",
+      "Bash(rm -rf ~/.cache/huggingface:*)",
+      "Bash(rm -rf ~/.config/opencode:*)"
+    ]
+  }
+}

@@ -546,9 +546,9 @@ func (m model) View() string {
 		if m.dl.Total > 0 {
 			frac = min(1, float64(m.dlBytes)/float64(m.dl.Total))
 		}
-		b.WriteString(fmt.Sprintf("%s %s %s %s / %s  %s/s  ETA %s\n",
+		fmt.Fprintf(&b, "%s %s %s %s / %s  %s/s  ETA %s\n",
 			m.spin.View(), sBold.Render(trunc(m.dl.ID, 40)), m.bar.ViewAs(frac),
-			fmtBytes(m.dlBytes), fmtBytes(m.dl.Total), fmtBytes(int64(m.dlSpeed)), eta(m.dl.Total-m.dlBytes, m.dlSpeed)))
+			fmtBytes(m.dlBytes), fmtBytes(m.dl.Total), fmtBytes(int64(m.dlSpeed)), eta(m.dl.Total-m.dlBytes, m.dlSpeed))
 	}
 	if m.confirm != nil {
 		b.WriteString(sWarn.Render(m.confirm.prompt) + sBold.Render(" [y/N]") + "\n")

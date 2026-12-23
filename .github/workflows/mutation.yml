@@ -1,0 +1,76 @@
+name: mutation
+
+# Mutation testing for the Go engine (Gremlins). Manual only: run it once per
+# release (see .claude/skills/release). Too slow and noisy for PR CI.
+#   gh workflow run mutation.yml [--ref <branch>] [-f diff=origin/main]
+on:
+  workflow_dispatch:
+    inputs:
+      diff:
+        description: "Only mutate code changed since this ref (e.g. origin/main). Empty = whole module."
+        required: false
+        default: ""
+      threshold-efficacy:
+        description: "Fail below this test efficacy % (killed / covered)"
+        required: false
+        default: "85"
+      threshold-coverage:
+        description: "Fail below this mutator coverage % (covered / all)"
+        required: false
+        default: "35"
+
+permissions:
+  contents: read
+
+jobs:
+  gremlins:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # --diff needs the base ref
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - id: gremlins
+        uses: go-gremlins/gremlins-action@v2
+        with:
+          version: v0.10.1
+          cache: true
+          args: >-
+            --threshold-efficacy ${{ inputs.threshold-efficacy }}
+            --threshold-mutant-coverage ${{ inputs.threshold-coverage }}
+            --test-memory-limit 2G
+            --output mutation.html
+            ${{ inputs.diff != '' && format('--diff {0}', inputs.diff) || '' }}
+      - name: Summary
+        if: always()
+        env:
+          EFFICACY: ${{ steps.gremlins.outputs.test-efficacy }}
+          COVERAGE: ${{ steps.gremlins.outputs.mutations-coverage }}
+          TOTAL: ${{ steps.gremlins.outputs.mutants-total }}
+          KILLED: ${{ steps.gremlins.outputs.mutants-killed }}
+          LIVED: ${{ steps.gremlins.outputs.mutants-lived }}
+          NOT_COVERED: ${{ steps.gremlins.outputs.mutants-not-covered }}
+          TIMED_OUT: ${{ steps.gremlins.outputs.mutants-timed-out }}
+        run: |
+          {
+            echo "### Mutation testing"
+            echo
+            echo "| Metric | Value | Floor |"
+            echo "|---|---|---|"
+            echo "| Test efficacy | ${EFFICACY:-n/a}% | ${{ inputs.threshold-efficacy }}% |"
+            echo "| Mutator coverage | ${COVERAGE:-n/a}% | ${{ inputs.threshold-coverage }}% |"
+            echo
+            echo "Mutants: ${TOTAL:-?} total · ${KILLED:-?} killed · ${LIVED:-?} lived · ${NOT_COVERED:-?} not covered · ${TIMED_OUT:-?} timed out"
+            echo
+            echo "The HTML report is in the **mutation-report** artifact. Copy these numbers into the release notes."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mutation-report
+          path: mutation.html
+          if-no-files-found: warn
+          retention-days: 90
