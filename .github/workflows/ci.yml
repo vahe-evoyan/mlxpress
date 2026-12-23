@@ -1,0 +1,76 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # gofmt, golangci-lint, vet, race tests, agent-config lint: the same gate as
+  # `scripts/verify.sh` locally. macOS because the engine uses darwin-only
+  # syscalls (hw.memsize, statfs).
+  engine:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: golangci/golangci-lint-action@v10
+        with:
+          version: v2.16.0
+          install-only: true
+      - run: scripts/verify.sh
+      - name: actionlint
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+      - name: Coverage summary
+        if: always()
+        run: |
+          [ -f dist/coverage.out ] || exit 0
+          {
+            echo "### Engine coverage"
+            echo '```'
+            go tool cover -func=dist/coverage.out | awk '$3 != "0.0%"' | tail -n 25
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Builds the menu bar app bundle exactly like a release: Go engine + Swift
+  # app + actool asset catalog + ad-hoc signing. Xcode 27 matches local dev.
+  app:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Build MLXpress.app
+        run: scripts/build-app.sh
+      - name: Check bundle
+        run: |
+          APP=dist/MLXpress.app
+          test -x "$APP/Contents/MacOS/MLXpress"
+          test -x "$APP/Contents/MacOS/mlxpress-cli"
+          "$APP/Contents/MacOS/mlxpress-cli" version
+          xcrun assetutil --info "$APP/Contents/Resources/Assets.car" > assets.json
+          for name in AppIcon MenuBarIcon; do
+            grep -q "\"Name\" : \"$name\"" assets.json || { echo "missing $name in Assets.car"; exit 1; }
+          done
+          codesign --verify --deep --strict "$APP"
+          plutil -extract CFBundleIconName raw "$APP/Contents/Info.plist" | grep -qx AppIcon
+      - name: Package
+        run: ditto -c -k --keepParent dist/MLXpress.app dist/MLXpress.app.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: MLXpress.app
+          path: dist/MLXpress.app.zip
+          retention-days: 14
