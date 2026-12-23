@@ -1,0 +1,45 @@
+# mlxpress
+
+A terminal UI and command-line tool that downloads MLX models from Hugging Face and adds them to OpenCode's local `mlx` provider (served by the `mlx_lm.server` launchd agent at `http://127.0.0.1:8090/v1`).
+
+## Use
+
+```sh
+mlxpress                      # TUI: 1 = search Hugging Face, 2 = local models
+mlxpress search qwen4 4bit    # search MLX repos
+mlxpress info <repo>          # size, architecture, mlx-lm support, context
+mlxpress pull <repo>          # download + register in OpenCode
+mlxpress list | add | remove <repo>
+```
+
+TUI keys:
+
+| Screen | Keys |
+|---|---|
+| Search | `/` search, `m` switch between MLX-only and all repos, `enter` details |
+| Details | `d` download, `a` add to OpenCode, `o` open the repo on Hugging Face |
+| Local | `a` add to OpenCode, `r` remove from OpenCode, `x` delete from disk |
+| Anywhere | `c` stop the current download |
+
+## How it works
+
+- **Downloads** run `hf download <repo>` using the `hf` that comes with the `mlx-lm` uv tool. Files go into the standard Hugging Face cache, so `mlx_lm.server` finds them even with `HF_HUB_OFFLINE=1`. Stopping a download keeps partial files, and pulling the same repo again resumes it.
+- **Progress** is the size of the repo's blobs on disk compared with the total size the Hugging Face API reports.
+- **Compatibility check:** for each repo, the tool reads `model_type` from its `config.json` and tries to import `mlx_lm.models.<type>` with the installed mlx-lm, using mlx-lm's own name remapping. It warns when the architecture isn't supported yet.
+- **OpenCode registration** adds the model under `provider.mlx.models` in `~/.config/opencode/opencode.json`:
+  - `tool_call` is set to true.
+  - `reasoning` is set to true if the chat template mentions `<think>` or `enable_thinking`.
+  - The context limit is the model's own, capped at 131072. The output limit is 16384.
+  - Existing settings and key order are kept, and the previous file is saved as `opencode.json.bak`.
+  - Restart OpenCode to see the new model.
+- **Deleting** a model also removes its shared blobs in `hub/blobs/`, unless another repo links to them.
+- **Switching models** doesn't need a server restart: `mlx_lm.server` loads whichever downloaded model a request names, one at a time. To change the server's default model, edit `--model` in `~/Library/LaunchAgents/com.local.mlx-lm-server.plist`.
+
+## Build
+
+```sh
+go build -ldflags="-s -w" -o mlxpress . && cp mlxpress ~/.local/bin/
+```
+
+Environment variables: `HF_HOME`, `HF_HUB_CACHE`, `HF_TOKEN`, `MLXPRESS_OPENCODE_CONFIG`, `MLXPRESS_PYTHON`.
+
