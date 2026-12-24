@@ -25,7 +25,7 @@ struct LibraryView: View {
                         }
                     }
                     .padding(DS.Space.xl)
-                    .padding(.bottom, 120) // room for the floating layer
+                    .padding(.bottom, 120)  // room for the floating layer
                     .frame(maxWidth: DS.Layout.contentMaxWidth)
                     .frame(maxWidth: .infinity)
                 }
@@ -90,10 +90,12 @@ struct ModelCard: View {
                 Divider().opacity(0.5)
 
                 HStack(spacing: DS.Space.m) {
-                    Toggle(isOn: Binding(
-                        get: { model.inOpencode },
-                        set: { on in Task { await state.setOpenCode(model.id, on) } }
-                    )) {
+                    Toggle(
+                        isOn: Binding(
+                            get: { model.inOpencode },
+                            set: { on in Task { await state.setOpenCode(model.id, on) } }
+                        )
+                    ) {
                         Text("Available in OpenCode")
                     }
                     .toggleStyle(.switch)

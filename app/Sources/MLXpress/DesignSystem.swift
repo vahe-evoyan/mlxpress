@@ -92,8 +92,9 @@ struct GlassPanel<Content: View>: View {
             .padding(.horizontal, DS.Space.l)
             .padding(.vertical, DS.Space.m)
             .frame(maxWidth: DS.Layout.floatingMaxWidth)
-            .glassEffect(tint.map { .regular.tint($0.opacity(0.22)) } ?? .regular,
-                         in: .rect(cornerRadius: DS.Radius.xl, style: .continuous))
+            .glassEffect(
+                tint.map { .regular.tint($0.opacity(0.22)) } ?? .regular,
+                in: .rect(cornerRadius: DS.Radius.xl, style: .continuous))
     }
 }
 
@@ -208,10 +209,14 @@ struct ModelGlyph: View {
     var body: some View {
         let hue = Self.hue(for: family)
         RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
-            .fill(LinearGradient(
-                colors: [Color(hue: hue, saturation: 0.50, brightness: 0.92),
-                         Color(hue: (hue + 0.07).truncatingRemainder(dividingBy: 1), saturation: 0.72, brightness: 0.62)],
-                startPoint: .topLeading, endPoint: .bottomTrailing))
+            .fill(
+                LinearGradient(
+                    colors: [
+                        Color(hue: hue, saturation: 0.50, brightness: 0.92),
+                        Color(hue: (hue + 0.07).truncatingRemainder(dividingBy: 1), saturation: 0.72, brightness: 0.62),
+                    ],
+                    startPoint: .topLeading, endPoint: .bottomTrailing)
+            )
             .overlay(
                 Text(monogram)
                     .font(.system(size: size * 0.40, weight: .bold, design: .rounded))
@@ -283,9 +288,11 @@ struct TestSummary: View {
 
     var body: some View {
         HStack(spacing: DS.Space.s) {
-            Tag(text: "Chat", tone: result.chatOk ? .positive : .critical,
+            Tag(
+                text: "Chat", tone: result.chatOk ? .positive : .critical,
                 icon: result.chatOk ? "checkmark" : "xmark")
-            Tag(text: "Tool calls", tone: result.toolOk ? .positive : .critical,
+            Tag(
+                text: "Tool calls", tone: result.toolOk ? .positive : .critical,
                 icon: result.toolOk ? "checkmark" : "xmark")
             if result.reasoning {
                 Tag(text: "Reasoning", tone: .info, icon: "brain")

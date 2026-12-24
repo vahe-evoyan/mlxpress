@@ -3,7 +3,7 @@ import Foundation
 struct SetupStep: Equatable, Identifiable {
     var id: String
     var title: String
-    var state = "pending"   // pending, running, ok, skipped, failed
+    var state = "pending"  // pending, running, ok, skipped, failed
     var message = ""
 }
 

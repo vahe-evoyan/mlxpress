@@ -99,9 +99,11 @@ struct ModelInspector: View {
                     verdict(info)
                     primaryAction(info)
                     facts(info)
-                    Text("Downloads go to the Hugging Face cache, are added to OpenCode and tested automatically. Restart OpenCode to see new models.")
-                        .font(.dsCaption)
-                        .foregroundStyle(.secondary)
+                    Text(
+                        "Downloads go to the Hugging Face cache, are added to OpenCode and tested automatically. Restart OpenCode to see new models."
+                    )
+                    .font(.dsCaption)
+                    .foregroundStyle(.secondary)
                 } else if let e = state.infoErrors[id] {
                     Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(Tone.critical.color)
                 } else {
@@ -152,9 +154,11 @@ struct ModelInspector: View {
                 Button {
                     if risky { confirmRisky = true } else { state.pull(id) }
                 } label: {
-                    Label(i.partial ? "Resume Download" : "Download · \(Fmt.bytes(i.size))",
-                          systemImage: "arrow.down.circle.fill")
-                        .frame(maxWidth: .infinity)
+                    Label(
+                        i.partial ? "Resume Download" : "Download · \(Fmt.bytes(i.size))",
+                        systemImage: "arrow.down.circle.fill"
+                    )
+                    .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.glassProminent)
                 .tint(risky ? Tone.caution.color : .accentColor)
@@ -177,7 +181,9 @@ struct ModelInspector: View {
         Card(padding: DS.Space.m) {
             Grid(alignment: .leading, horizontalSpacing: DS.Space.m, verticalSpacing: DS.Space.s) {
                 FactRow(label: "Size") { Text("\(Fmt.bytes(i.size)) · \(i.files) files") }
-                FactRow(label: "Architecture") { Text(i.modelType.isEmpty ? "—" : i.modelType).font(.body.monospaced()) }
+                FactRow(label: "Architecture") {
+                    Text(i.modelType.isEmpty ? "—" : i.modelType).font(.body.monospaced())
+                }
                 FactRow(label: "Quantization") { Text(i.bits > 0 ? "\(i.bits)-bit" : "—") }
                 FactRow(label: "Context") {
                     Text(i.context > 0 ? i.context.formatted() + " tokens" : "—")
@@ -191,7 +197,9 @@ struct ModelInspector: View {
     private func riskText(_ i: ModelInfo) -> String {
         var parts: [String] = []
         if i.supportKnown && !i.supported {
-            parts.append("Your mlx-lm can't run the \(i.modelType) architecture yet, so the server will fail to load it until mlx-lm is upgraded.")
+            parts.append(
+                "Your mlx-lm can't run the \(i.modelType) architecture yet, so the server will fail to load it until mlx-lm is upgraded."
+            )
         }
         if i.fit == "no" {
             parts.append("The weights alone need about \(Fmt.bytes(i.size)) of memory, more than this Mac can spare.")

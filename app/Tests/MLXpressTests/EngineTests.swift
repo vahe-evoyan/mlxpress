@@ -1,13 +1,20 @@
 import Foundation
 import Testing
+
 @testable import MLXpress
 
 @Test func decodesEngineContracts() throws {
-    let list = Data(#"[{"id":"org/v1.2","size":5000000000,"partial":false,"in_opencode":true,"server_default":false}]"#.utf8)
+    let list = Data(
+        #"[{"id":"org/v1.2","size":5000000000,"partial":false,"in_opencode":true,"server_default":false}]"#.utf8)
     let models = try Engine.decoder.decode([LocalModel].self, from: list)
-    #expect(models == [LocalModel(id: "org/v1.2", size: 5_000_000_000, partial: false, inOpencode: true, serverDefault: false)])
+    #expect(
+        models == [
+            LocalModel(id: "org/v1.2", size: 5_000_000_000, partial: false, inOpencode: true, serverDefault: false)
+        ])
 
-    let result = Data(#"{"id":"org/v1.2","ok":false,"chat_ok":true,"tool_ok":false,"reply":"ready","reasoning":false,"seconds":1.2,"error":"no tool"}"#.utf8)
+    let result = Data(
+        #"{"id":"org/v1.2","ok":false,"chat_ok":true,"tool_ok":false,"reply":"ready","reasoning":false,"seconds":1.2,"error":"no tool"}"#
+            .utf8)
     let smoke = try Engine.decoder.decode(TestResult.self, from: result)
     #expect(smoke.chatOk && !smoke.toolOk)
     #expect(smoke.error == "no tool")

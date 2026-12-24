@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -75,5 +76,86 @@ func TestServerURLDefaults(t *testing.T) {
 	withPlist(t, `<string>--host</string><string>10.0.0.2</string>`)
 	if got := serverURL(); got != "http://10.0.0.2:8090" {
 		t.Errorf("serverURL custom host = %q", got)
+	}
+}
+
+// The only executable on PATH is a local launchctl recorder. Never send a
+// bootstrap or bootout to the developer's login session.
+func fakeLaunchctl(t *testing.T, loaded bool) string {
+	t.Helper()
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	t.Setenv("LOADED", "no")
+	if loaded {
+		t.Setenv("LOADED", "yes")
+	}
+	logPath := filepath.Join(dir, "calls")
+	t.Setenv("CALLS", logPath)
+	const script = `#!/bin/sh
+if [ "$1" = print ]; then
+    [ "$LOADED" = yes ]
+    exit $?
+fi
+echo "$*" >> "$CALLS"
+`
+	if err := os.WriteFile(filepath.Join(dir, "launchctl"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return logPath
+}
+
+func TestServerActions(t *testing.T) {
+	target := launchdTarget()
+	service := target + "/" + launchdLabel
+	for _, tc := range []struct {
+		name, action string
+		loaded       bool
+		want         string
+	}{
+		{"start unloaded", "start", false, "bootstrap " + target + " "},
+		{"start loaded", "start", true, "kickstart " + service},
+		{"stop unloaded", "stop", false, ""},
+		{"stop loaded", "stop", true, "bootout " + service},
+		{"restart unloaded", "restart", false, "bootstrap " + target + " "},
+		{"restart loaded", "restart", true, "bootout " + service + "\nbootstrap " + target + " "},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			withPlist(t, testPlist)
+			logPath := fakeLaunchctl(t, tc.loaded)
+			runJSON(t, "server", tc.action)
+			if tc.want == "" {
+				if fileExists(logPath) {
+					t.Fatal("stop must be idempotent")
+				}
+				return
+			}
+			want := tc.want
+			if strings.Contains(want, "bootstrap") {
+				want += plistPath()
+			}
+			if got := readFile(t, logPath); got != want+"\n" {
+				t.Fatalf("actions = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+func TestSetDefaultRestartsOnlyForCompleteModel(t *testing.T) {
+	withPlist(t, testPlist)
+	logPath := fakeLaunchctl(t, true)
+	h := newHub(t)
+	h.repo("org/partial", map[string]string{"config.json": "{}"})
+	if err := setDefaultModel("org/partial"); err == nil || fileExists(logPath) || readFile(t, plistPath()) != testPlist {
+		t.Fatal("partial model must be rejected before any change")
+	}
+	const id = "org/model.v2"
+	h.repo(id, map[string]string{"config.json": "{}", "model.safetensors": "weights"})
+	runJSON(t, "set-default", id)
+	if serverDefaultModel() != id || readFile(t, plistPath()+".bak") != testPlist || plistArg("--port") != "9000" {
+		t.Fatal("default, backup, or existing port was lost")
+	}
+	want := "bootout " + launchdTarget() + "/" + launchdLabel + "\nbootstrap " + launchdTarget() + " " + plistPath() + "\n"
+	if got := readFile(t, logPath); got != want {
+		t.Fatalf("restart = %q, want %q", got, want)
 	}
 }
