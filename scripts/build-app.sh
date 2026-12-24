@@ -18,7 +18,7 @@ mkdir -p dist
 go build -ldflags="-s -w" -o dist/mlxpress .
 
 echo "→ app (swift)"
-(cd app && swift build -c release --arch arm64 2>&1 | grep -vE '^\[[0-9]+/[0-9]+\]' || true)
+swift build --package-path app -c release --arch arm64
 BIN=$(cd app && swift build -c release --arch arm64 --show-bin-path)/MLXpress
 [ -x "$BIN" ] || { echo "swift build failed"; exit 1; }
 

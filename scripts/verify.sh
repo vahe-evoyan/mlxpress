@@ -38,6 +38,10 @@ step "actionlint"
 if command -v actionlint >/dev/null; then actionlint; else echo "skipped: actionlint not installed (CI runs it)"; fi
 
 if [ "${1:-}" = "--app" ]; then
+  step "Swift tests"
+  [ -d /Applications/Xcode.app ] && export DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}
+  swift test --package-path app
+
   step "app bundle"
   scripts/build-app.sh
 fi

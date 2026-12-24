@@ -68,7 +68,6 @@ final class AppState: ObservableObject {
         return "Server stopped"
     }
 
-
     var readyModels: [LocalModel] { local.filter { !$0.partial } }
 
     var serverTone: Tone {
@@ -214,32 +213,10 @@ final class AppState: ObservableObject {
             show("Already downloading \(download!.id) — one at a time", error: true)
             return
         }
-        let p = Process()
-        p.executableURL = Engine.binary
-        p.arguments = ["pull", id, "--json"]
-        let pipe = Pipe()
-        p.standardOutput = pipe
-        p.standardError = FileHandle.nullDevice
-
-        let reader = LineReader()
-        pipe.fileHandleForReading.readabilityHandler = { h in
-            let data = h.availableData
-            if data.isEmpty {
-                h.readabilityHandler = nil
-                return
-            }
-            for line in reader.feed(data) {
-                guard let ev = try? Engine.decoder.decode(PullEvent.self, from: line) else { continue }
-                Task { @MainActor in AppState.shared.handle(ev) }
-            }
-        }
-        p.terminationHandler = { proc in
-            let status = proc.terminationStatus
-            Task { @MainActor in await AppState.shared.pullFinished(id: id, status: status) }
-        }
         do {
-            try p.run()
-            pullProcess = p
+            pullProcess = try Engine.stream(PullEvent.self, ["pull", id], receive: handle) { status in
+                await self.pullFinished(id: id, status: status)
+            }
             download = DownloadState(id: id, note: "Starting…")
         } catch {
             show("Could not start download: \(error.localizedDescription)", error: true)
@@ -259,7 +236,7 @@ final class AppState: ObservableObject {
         while p.isRunning && Date() < deadline { usleep(100_000) }
     }
 
-    private var lastOutcome: [String: PullEvent] = [:]
+    private var lastOutcome: PullEvent?
 
     private func handle(_ ev: PullEvent) {
         guard var d = download, d.id == ev.id else { return }
@@ -277,7 +254,7 @@ final class AppState: ObservableObject {
             d.attempt = ev.attempt ?? d.attempt + 1
             d.note = "Network error — retrying (attempt \(d.attempt))"
         case "done", "error", "cancelled":
-            lastOutcome[ev.id] = ev
+            lastOutcome = ev
         default:
             break
         }
@@ -285,14 +262,13 @@ final class AppState: ObservableObject {
     }
 
     private func pullFinished(id: String, status: Int32) async {
-        // let the last lines arrive
-        try? await Task.sleep(for: .milliseconds(300))
         pullProcess = nil
         download = nil
-        let ev = lastOutcome.removeValue(forKey: id)
+        let ev = lastOutcome
+        lastOutcome = nil
         await afterChange(id)
         switch (ev?.event, status) {
-        case ("done", _):
+        case ("done", 0):
             show("✓ \(ev?.message ?? "Downloaded \(id)") — testing it now…")
             await test(id)
         case ("cancelled", _), (_, 130):
@@ -300,119 +276,5 @@ final class AppState: ObservableObject {
         default:
             show(ev?.error ?? "Download of \(Fmt.name(id)) failed (exit \(status))", error: true)
         }
-    }
-}
-
-// MARK: - First-run setup
-
-struct SetupStep: Equatable, Identifiable {
-    var id: String
-    var title: String
-    var state = "pending"   // pending, running, ok, skipped, failed
-    var message = ""
-}
-
-struct SetupProgress: Equatable {
-    var running = false
-    var finished = false
-    var error: String?
-    var log = ""
-    var steps: [SetupStep] = [
-        SetupStep(id: "uv", title: "uv (Python installer)"),
-        SetupStep(id: "mlx-lm", title: "MLX-LM"),
-        SetupStep(id: "metal", title: "Metal GPU"),
-        SetupStep(id: "opencode", title: "OpenCode"),
-    ]
-}
-
-extension AppState {
-    /// The welcome screen shows until setup is done and the user has moved on.
-    var needsSetup: Bool {
-        if setup.running || setup.finished || setup.error != nil { return true }
-        return status?.setupReady == false
-    }
-
-    func runSetup() {
-        guard !setup.running else { return }
-        setup = SetupProgress()
-        setup.running = true
-        let p = Process()
-        p.executableURL = Engine.binary
-        p.arguments = ["setup", "--json"]
-        let pipe = Pipe()
-        p.standardOutput = pipe
-        p.standardError = FileHandle.nullDevice
-        let reader = LineReader()
-        pipe.fileHandleForReading.readabilityHandler = { h in
-            let data = h.availableData
-            if data.isEmpty {
-                h.readabilityHandler = nil
-                return
-            }
-            for line in reader.feed(data) {
-                guard let ev = try? Engine.decoder.decode(SetupEvent.self, from: line) else { continue }
-                Task { @MainActor in AppState.shared.handleSetup(ev) }
-            }
-        }
-        p.terminationHandler = { proc in
-            let status = proc.terminationStatus
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(300))
-                AppState.shared.setupFinished(status: status)
-            }
-        }
-        do {
-            try p.run()
-        } catch {
-            setup.running = false
-            setup.error = "Could not start setup: \(error.localizedDescription)"
-        }
-    }
-
-    private func handleSetup(_ ev: SetupEvent) {
-        switch ev.event {
-        case "step":
-            guard let id = ev.step, let i = setup.steps.firstIndex(where: { $0.id == id }) else { return }
-            setup.steps[i].state = ev.state ?? "running"
-            setup.steps[i].message = ev.message ?? ""
-            setup.log = ""
-        case "log":
-            setup.log = ev.message ?? ""
-        case "error":
-            setup.error = ev.error
-        default:
-            break
-        }
-    }
-
-    private func setupFinished(status: Int32) {
-        setup.running = false
-        if status == 0 {
-            setup.finished = true
-        } else if setup.error == nil {
-            setup.error = "Setup failed (exit \(status))"
-        }
-        Task { await refreshStatus() }
-    }
-
-    /// Leaves the welcome screen after a successful setup.
-    func finishSetup() {
-        setup = SetupProgress()
-        Task { await refreshStatus() }
-    }
-}
-
-/// Splits a byte stream into lines. Used from the pipe's handler queue only.
-final class LineReader: @unchecked Sendable {
-    private var buffer = Data()
-
-    func feed(_ data: Data) -> [Data] {
-        buffer.append(data)
-        var lines: [Data] = []
-        while let nl = buffer.firstIndex(of: 0x0A) {
-            lines.append(buffer[buffer.startIndex..<nl])
-            buffer = Data(buffer[buffer.index(after: nl)...])
-        }
-        return lines
     }
 }
