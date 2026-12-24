@@ -91,7 +91,9 @@ Environment variables: `HF_HOME`, `HF_HUB_CACHE`, `HF_TOKEN`, `MLXPRESS_OPENCODE
 
 ## Development
 
-There is also a menu bar app in `app/`; `scripts/build-app.sh --install` builds and installs both. Agents and humans share the same guide, [AGENTS.md](AGENTS.md).
+Build or run the CLI from the repository root with `go build .` or `go run .`. [main.go](main.go) passes the arguments and version to [internal/cli](internal/cli), which handles the commands, JSON output and terminal UI. [internal/engine](internal/engine) manages models, OpenCode and the server.
+
+The [SwiftUI app](app) calls the bundled CLI. Run `scripts/build-app.sh --install` to build and install both. See [AGENTS.md](AGENTS.md) for the file map and verification guide.
 
 ```sh
 scripts/verify.sh          # gofmt, golangci-lint, vet, race tests, agent-config lint (= CI)
@@ -101,7 +103,7 @@ scripts/mutation.sh        # mutation testing (Gremlins): release-time only
 
 The app checks require full Xcode. The Swift formatter uses four spaces and a 120-column target from [app/.swift-format](app/.swift-format). Run `xcrun swift-format format --in-place --recursive app/Sources app/Tests` to apply it with Xcode selected.
 
-The tests use temporary caches and config files, a local HTTP server, a stub Hugging Face transport and temporary executables for hf and launchctl. View per-function Go coverage with `go tool cover -func=dist/coverage.out` after verification.
+Go tests live alongside the code they exercise. [internal/testenv](internal/testenv) provides shared temporary caches, configuration files and tool fixtures. Verification measures coverage across packages so CLI tests count toward the engine code they execute. View per-function Go coverage with `go tool cover -func=dist/coverage.out` after verification.
 
 CI (`.github/workflows`):
 

@@ -1,4 +1,4 @@
-package main
+package engine
 
 import (
 	"os"
@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"mlxpress/internal/testenv"
 )
 
 // fakeUV writes a uv stand-in that "installs" mlx-lm the way `uv tool install`
@@ -59,7 +61,7 @@ func stepState(ev []SetupEvent, step string) string {
 func TestSetupStateFreshMac(t *testing.T) {
 	setupEnv(t)
 	t.Setenv("MLXPRESS_UV", "/nonexistent/uv")
-	s := setupState()
+	s := CheckSetup()
 	if s.Ready || s.UV != "" || s.MLXLm != "" || s.HF || s.Server || s.OpenCode {
 		t.Fatalf("fresh Mac should have nothing: %+v", s)
 	}
@@ -96,7 +98,7 @@ func TestSetupWithoutUVFails(t *testing.T) {
 	setupEnv(t)
 	t.Setenv("MLXPRESS_UV", "/nonexistent/uv")
 	ev, emit := collect(t)
-	err := runSetup(emit)
+	err := RunSetup(emit)
 	if err == nil || !strings.Contains(err.Error(), "brew install uv") {
 		t.Fatalf("err = %v", err)
 	}
@@ -110,10 +112,10 @@ func TestSetupInstallsMLXLm(t *testing.T) {
 	uv, argsLog := fakeUV(t, "True")
 	t.Setenv("MLXPRESS_UV", uv)
 	ev, emit := collect(t)
-	if err := runSetup(emit); err != nil {
+	if err := RunSetup(emit); err != nil {
 		t.Fatal(err)
 	}
-	args := readFile(t, argsLog)
+	args := testenv.ReadFile(t, argsLog)
 	want := "tool install --python 3.12 mlx-lm UV_TOOL_DIR=" + filepath.Join(h, ".local", "share", "uv", "tools")
 	if strings.TrimSpace(args) != want {
 		t.Fatalf("uv called with %q, want %q", args, want)
@@ -141,14 +143,14 @@ func TestSetupSkipsWorkingInstall(t *testing.T) {
 	uv, argsLog := fakeUV(t, "True")
 	t.Setenv("MLXPRESS_UV", uv)
 	_, emit := collect(t)
-	if err := runSetup(emit); err != nil {
+	if err := RunSetup(emit); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Remove(argsLog); err != nil {
 		t.Fatal(err)
 	}
 	ev, emit := collect(t)
-	if err := runSetup(emit); err != nil {
+	if err := RunSetup(emit); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(argsLog); err == nil {
@@ -168,11 +170,11 @@ func TestSetupRepairsBrokenInstall(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, emit := collect(t)
-	if err := runSetup(emit); err != nil {
+	if err := RunSetup(emit); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(readFile(t, argsLog), "--reinstall mlx-lm") {
-		t.Fatalf("broken install not rebuilt: %s", readFile(t, argsLog))
+	if !strings.Contains(testenv.ReadFile(t, argsLog), "--reinstall mlx-lm") {
+		t.Fatalf("broken install not rebuilt: %s", testenv.ReadFile(t, argsLog))
 	}
 }
 
@@ -181,7 +183,7 @@ func TestSetupReportsMissingMetal(t *testing.T) {
 	uv, _ := fakeUV(t, "False")
 	t.Setenv("MLXPRESS_UV", uv)
 	ev, emit := collect(t)
-	if err := runSetup(emit); err != nil {
+	if err := RunSetup(emit); err != nil {
 		t.Fatalf("no GPU must not fail setup: %v", err)
 	}
 	if stepState(*ev, "metal") != "failed" {
@@ -197,17 +199,17 @@ func TestEnsurePlistCreatesServerAgent(t *testing.T) {
 	uv, _ := fakeUV(t, "True")
 	t.Setenv("MLXPRESS_UV", uv)
 	_, emit := collect(t)
-	if err := runSetup(emit); err != nil {
+	if err := RunSetup(emit); err != nil {
 		t.Fatal(err)
 	}
 	created, err := ensurePlist("mlx-community/Qwen3-0.6B-4bit")
 	if err != nil || !created {
 		t.Fatalf("created=%v err=%v", created, err)
 	}
-	if got := serverDefaultModel(); got != "mlx-community/Qwen3-0.6B-4bit" {
+	if got := ServerDefaultModel(); got != "mlx-community/Qwen3-0.6B-4bit" {
 		t.Fatalf("default model = %q", got)
 	}
-	if got := serverURL(); got != "http://127.0.0.1:8090" {
+	if got := ServerURL(); got != "http://127.0.0.1:8090" {
 		t.Fatalf("server URL = %q", got)
 	}
 	if got, want := plistArg("--model"), "mlx-community/Qwen3-0.6B-4bit"; got != want {
@@ -216,14 +218,14 @@ func TestEnsurePlistCreatesServerAgent(t *testing.T) {
 	if got, want := plistKey("StandardOutPath"), filepath.Join(h, "Library", "Logs", "mlx-lm-server.log"); got != want {
 		t.Fatalf("log = %q, want %q", got, want)
 	}
-	if !strings.Contains(readFile(t, plistPath()), filepath.Join(h, ".local", "share", "uv", "tools", "mlx-lm", "bin", "mlx_lm.server")) {
+	if !strings.Contains(testenv.ReadFile(t, plistPath()), filepath.Join(h, ".local", "share", "uv", "tools", "mlx-lm", "bin", "mlx_lm.server")) {
 		t.Fatal("plist does not run the uv tool's mlx_lm.server")
 	}
 	if out, err := exec.Command("plutil", "-lint", plistPath()).CombinedOutput(); err != nil {
 		t.Fatalf("generated plist is invalid: %s", out)
 	}
 	// a second call leaves the existing plist alone
-	if created, err := ensurePlist("other/model"); err != nil || created || serverDefaultModel() != "mlx-community/Qwen3-0.6B-4bit" {
+	if created, err := ensurePlist("other/model"); err != nil || created || ServerDefaultModel() != "mlx-community/Qwen3-0.6B-4bit" {
 		t.Fatalf("existing plist changed: created=%v err=%v", created, err)
 	}
 }

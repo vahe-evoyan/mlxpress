@@ -1,4 +1,4 @@
-package main
+package engine
 
 import (
 	"encoding/json"
@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-const hfBase = "https://huggingface.co"
+const HFBase = "https://huggingface.co"
 
 var httpClient = &http.Client{Timeout: 30 * time.Second}
 
@@ -51,7 +51,7 @@ func (d *HFDetail) TotalSize() int64 {
 	return t
 }
 
-func isGated(g any) bool {
+func IsGated(g any) bool {
 	switch v := g.(type) {
 	case bool:
 		return v
@@ -72,7 +72,7 @@ func hfToken() string {
 }
 
 func hfGet(path string, v any) error {
-	req, err := http.NewRequest("GET", hfBase+path, nil)
+	req, err := http.NewRequest("GET", HFBase+path, nil)
 	if err != nil {
 		return err
 	}
@@ -92,7 +92,7 @@ func hfGet(path string, v any) error {
 	return json.NewDecoder(resp.Body).Decode(v)
 }
 
-func searchModels(q string, mlxOnly bool) ([]HFModel, error) {
+func SearchModels(q string, mlxOnly bool) ([]HFModel, error) {
 	v := url.Values{}
 	if q != "" {
 		v.Set("search", q)
@@ -120,7 +120,7 @@ func searchModels(q string, mlxOnly bool) ([]HFModel, error) {
 	return out, nil
 }
 
-func modelDetail(id string) (*HFDetail, error) {
+func ModelDetail(id string) (*HFDetail, error) {
 	var d HFDetail
 	if err := hfGet("/api/models/"+id+"?blobs=true", &d); err != nil {
 		return nil, err
@@ -128,7 +128,7 @@ func modelDetail(id string) (*HFDetail, error) {
 	return &d, nil
 }
 
-func remoteConfig(id string) (map[string]any, error) {
+func RemoteConfig(id string) (map[string]any, error) {
 	var c map[string]any
 	err := hfGet("/"+id+"/resolve/main/config.json", &c)
 	return c, err
@@ -148,7 +148,7 @@ func num(v any) int {
 	return 0
 }
 
-func archFromConfig(c map[string]any) ArchInfo {
+func ArchFromConfig(c map[string]any) ArchInfo {
 	var a ArchInfo
 	if c == nil {
 		return a

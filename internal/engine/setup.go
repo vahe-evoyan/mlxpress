@@ -1,4 +1,4 @@
-package main
+package engine
 
 import (
 	"bufio"
@@ -64,7 +64,7 @@ type SetupState struct {
 	Missing  []string `json:"missing"`
 }
 
-func setupState() SetupState {
+func CheckSetup() SetupState {
 	s := SetupState{
 		UV:     findUV(),
 		HF:     hfBin() != "",
@@ -104,13 +104,13 @@ type SetupEvent struct {
 
 var errNoUV = errors.New("uv is not installed. Install it with `brew install uv` and run setup again")
 
-// runSetup installs whatever is missing and reports progress through emit.
+// RunSetup installs whatever is missing and reports progress through emit.
 // It never upgrades or reinstalls a working mlx-lm.
-func runSetup(emit func(SetupEvent)) error {
+func RunSetup(emit func(SetupEvent)) error {
 	step := func(name, state, msg string) {
 		emit(SetupEvent{Event: "step", Step: name, State: state, Message: msg})
 	}
-	s := setupState()
+	s := CheckSetup()
 	if s.Ready {
 		step("mlx-lm", "skipped", "mlx-lm "+s.MLXLm+" is already installed")
 	} else {
@@ -133,7 +133,7 @@ func runSetup(emit func(SetupEvent)) error {
 			step("mlx-lm", "failed", err.Error())
 			return fmt.Errorf("installing mlx-lm: %w", err)
 		}
-		s = setupState()
+		s = CheckSetup()
 		if !s.Ready {
 			err := fmt.Errorf("mlx-lm installed, but %s is missing", strings.Join(s.Missing, ", "))
 			step("mlx-lm", "failed", err.Error())
@@ -156,9 +156,9 @@ func runSetup(emit func(SetupEvent)) error {
 	if s.OpenCode {
 		step("opencode", "ok", "OpenCode found; pulled models are registered in "+ocPath())
 	} else {
-		step("opencode", "skipped", "OpenCode not found; models are served at "+serverURL()+" only")
+		step("opencode", "skipped", "OpenCode not found; models are served at "+ServerURL()+" only")
 	}
-	final := setupState()
+	final := CheckSetup()
 	emit(SetupEvent{Event: "done", Setup: &final})
 	return nil
 }
@@ -196,43 +196,4 @@ func runLogged(emit func(SetupEvent), name string, args []string, env ...string)
 		return fmt.Errorf("%w: %s", err, tail[len(tail)-1])
 	}
 	return err
-}
-
-func cliSetup(checkOnly bool) {
-	if checkOnly {
-		s := setupState()
-		if jsonOut {
-			emit(s)
-			return
-		}
-		if s.Ready {
-			fmt.Println("Ready: mlx-lm", s.MLXLm)
-		} else {
-			fmt.Println("Missing:", strings.Join(s.Missing, ", "), "- run `mlxpress setup`")
-		}
-		return
-	}
-	err := runSetup(func(e SetupEvent) {
-		if jsonOut {
-			emit(e)
-			return
-		}
-		switch e.Event {
-		case "step":
-			if e.State != "running" {
-				fmt.Printf("%-8s %-8s %s\n", e.Step, e.State, e.Message)
-			}
-		case "log":
-			fmt.Println("  " + e.Message)
-		case "done":
-			fmt.Println("Setup complete.")
-		}
-	})
-	if err != nil {
-		if jsonOut {
-			emit(SetupEvent{Event: "error", Error: err.Error()})
-			os.Exit(1)
-		}
-		fail(err)
-	}
 }

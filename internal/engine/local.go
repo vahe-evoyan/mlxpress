@@ -1,4 +1,4 @@
-package main
+package engine
 
 import (
 	"fmt"
@@ -23,7 +23,7 @@ func hfHome() string {
 	return filepath.Join(home(), ".cache", "huggingface")
 }
 
-func hubDir() string {
+func HubDir() string {
 	if h := os.Getenv("HF_HUB_CACHE"); h != "" {
 		return h
 	}
@@ -31,7 +31,7 @@ func hubDir() string {
 }
 
 func repoDir(id string) string {
-	return filepath.Join(hubDir(), "models--"+strings.ReplaceAll(id, "/", "--"))
+	return filepath.Join(HubDir(), "models--"+strings.ReplaceAll(id, "/", "--"))
 }
 
 // LocalModel is a model repo found in the Hugging Face cache.
@@ -41,7 +41,7 @@ type LocalModel struct {
 	Partial bool
 }
 
-func blobStats(id string) (size int64, partial bool) {
+func BlobStats(id string) (size int64, partial bool) {
 	dir := filepath.Join(repoDir(id), "blobs")
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -86,8 +86,8 @@ func blobTargets(id string) []string {
 }
 
 // Distinct spellings can refer to one cache directory on macOS.
-func isServerDefault(id string) bool {
-	def := serverDefaultModel()
+func IsServerDefault(id string) bool {
+	def := ServerDefaultModel()
 	if def == "" {
 		return false
 	}
@@ -102,18 +102,18 @@ func isServerDefault(id string) bool {
 	return err == nil && os.SameFile(target, current)
 }
 
-// deleteModel removes a repo from the cache, including shared blobs that
+// DeleteModel removes a repo from the cache, including shared blobs that
 // no other repo links to.
-func deleteModel(id string) error {
-	if isServerDefault(id) {
+func DeleteModel(id string) error {
+	if IsServerDefault(id) {
 		return fmt.Errorf("%s is the MLX server's default model; set another default first", id)
 	}
-	if _, ok := isLocal(id); !ok {
+	if _, ok := IsLocal(id); !ok {
 		return fmt.Errorf("%s is not downloaded", id)
 	}
 	mine := blobTargets(id)
 	used := map[string]bool{}
-	others, err := scanLocal()
+	others, err := ScanLocal()
 	if err != nil {
 		return err
 	}
@@ -130,7 +130,7 @@ func deleteModel(id string) error {
 	}
 	// blobTargets are fully resolved, so resolve the prefix too (a symlinked
 	// cache path would otherwise never match and orphaned blobs would leak)
-	shared := filepath.Join(hubDir(), "blobs")
+	shared := filepath.Join(HubDir(), "blobs")
 	if r, err := filepath.EvalSymlinks(shared); err == nil {
 		shared = r
 	}
@@ -157,8 +157,8 @@ func snapshotDir(id string) string {
 	return ""
 }
 
-func scanLocal() ([]LocalModel, error) {
-	entries, err := os.ReadDir(hubDir())
+func ScanLocal() ([]LocalModel, error) {
+	entries, err := os.ReadDir(HubDir())
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil, nil
@@ -178,7 +178,7 @@ func scanLocal() ([]LocalModel, error) {
 	return out, nil
 }
 
-func isLocal(id string) (LocalModel, bool) {
+func IsLocal(id string) (LocalModel, bool) {
 	if _, err := os.Stat(repoDir(id)); err != nil {
 		return LocalModel{}, false
 	}
@@ -186,7 +186,7 @@ func isLocal(id string) (LocalModel, bool) {
 }
 
 func localModel(id string) LocalModel {
-	size, partial := blobStats(id)
+	size, partial := BlobStats(id)
 	return LocalModel{ID: id, Size: size, Partial: partial || !snapshotComplete(id)}
 }
 
@@ -227,7 +227,7 @@ func regularFile(path string) bool {
 	return err == nil && info.Mode().IsRegular()
 }
 
-func localConfig(id string) map[string]any {
+func LocalConfig(id string) map[string]any {
 	snap := snapshotDir(id)
 	if snap == "" {
 		return nil
@@ -264,9 +264,9 @@ func localReasoning(id string) bool {
 
 // --- system ---
 
-func freeDisk() int64 {
+func FreeDisk() int64 {
 	var st syscall.Statfs_t
-	dir := hubDir()
+	dir := HubDir()
 	for dir != "/" {
 		if _, err := os.Stat(dir); err == nil {
 			break
@@ -279,7 +279,7 @@ func freeDisk() int64 {
 	return int64(st.Bavail) * int64(st.Bsize)
 }
 
-func totalRAM() int64 {
+func TotalRAM() int64 {
 	v, err := unix.SysctlUint64("hw.memsize")
 	if err != nil {
 		return 0

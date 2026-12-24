@@ -1,4 +1,4 @@
-package main
+package engine
 
 import (
 	"encoding/json"
@@ -6,6 +6,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"mlxpress/internal/testenv"
 )
 
 func TestModelSmoke(t *testing.T) {
@@ -37,7 +39,7 @@ func TestModelSmoke(t *testing.T) {
 					Model string
 					Tools []struct{ Function struct{ Name string } }
 				}
-				if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Model != dotted {
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Model != testenv.Dotted {
 					t.Errorf("model = %q, decode error = %v", body.Model, err)
 				}
 				if len(body.Tools) == 0 {
@@ -51,9 +53,9 @@ func TestModelSmoke(t *testing.T) {
 			}))
 			defer srv.Close()
 			port := strings.TrimPrefix(srv.URL, "http://127.0.0.1:")
-			withPlist(t, "<string>--port</string><string>"+port+"</string>")
-			got := testModel(dotted)
-			if got.ID != dotted || got.ChatOK != tc.chatOK || got.ToolOK != tc.toolOK ||
+			testenv.WithPlist(t, "<string>--port</string><string>"+port+"</string>")
+			got := TestModel(testenv.Dotted)
+			if got.ID != testenv.Dotted || got.ChatOK != tc.chatOK || got.ToolOK != tc.toolOK ||
 				got.OK != (tc.problem == "") || !strings.Contains(got.Error, tc.problem) {
 				t.Fatalf("unexpected result %+v", got)
 			}

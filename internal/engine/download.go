@@ -1,4 +1,4 @@
-package main
+package engine
 
 import (
 	"errors"
@@ -15,9 +15,9 @@ import (
 	"time"
 )
 
-var errCancelled = errors.New("download cancelled")
+var ErrCancelled = errors.New("download cancelled")
 
-const maxAttempts = 6
+const MaxAttempts = 6
 
 type tailBuf struct {
 	mu sync.Mutex
@@ -72,7 +72,7 @@ type Download struct {
 	done       chan error
 }
 
-func startDownload(id string, total int64, onRetry func(int, error)) (*Download, error) {
+func StartDownload(id string, total int64, onRetry func(int, error)) (*Download, error) {
 	if hfBin() == "" {
 		return nil, fmt.Errorf("hf CLI not found (expected in the mlx-lm uv tool or on PATH)")
 	}
@@ -82,7 +82,7 @@ func startDownload(id string, total int64, onRetry func(int, error)) (*Download,
 		out:       &tailBuf{},
 		done:      make(chan error, 1),
 	}
-	d.StartBytes, _ = blobStats(id)
+	d.StartBytes, _ = BlobStats(id)
 	if err := d.launch(); err != nil {
 		return nil, err
 	}
@@ -98,11 +98,11 @@ func (d *Download) launch() error {
 	cmd.Stderr = d.out
 	// own process group: terminal keys don't reach it, and we can stop it cleanly
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	base, _ := blobStats(d.ID)
+	base, _ := BlobStats(d.ID)
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.IsCancelled() {
-		return errCancelled
+		return ErrCancelled
 	}
 	if err := cmd.Start(); err != nil {
 		return err
@@ -122,7 +122,7 @@ func (d *Download) loop(onRetry func(int, error)) {
 		d.cmd = nil
 		d.mu.Unlock()
 		if d.IsCancelled() {
-			d.done <- errCancelled
+			d.done <- ErrCancelled
 			return
 		}
 		if err == nil {
@@ -130,7 +130,7 @@ func (d *Download) loop(onRetry func(int, error)) {
 			return
 		}
 		err = fmt.Errorf("hf download failed: %s", d.out.LastLine())
-		if d.Attempt() >= maxAttempts {
+		if d.Attempt() >= MaxAttempts {
 			d.done <- err
 			return
 		}
@@ -139,7 +139,7 @@ func (d *Download) loop(onRetry func(int, error)) {
 		}
 		select {
 		case <-d.cancelled:
-			d.done <- errCancelled
+			d.done <- ErrCancelled
 			return
 		case <-time.After(5 * time.Second * time.Duration(d.Attempt())):
 		}
@@ -165,8 +165,11 @@ func (d *Download) IsCancelled() bool {
 	}
 }
 
+// Done delivers the final result to callers that also handle progress or signals.
+func (d *Download) Done() <-chan error { return d.done }
+
 // Wait blocks until the download finishes, fails for good, or is cancelled
-// (errCancelled). Call it once.
+// (ErrCancelled). Call it once.
 func (d *Download) Wait() error { return <-d.done }
 
 func (d *Download) Cancel() {
@@ -225,7 +228,7 @@ type sample struct {
 
 // Progress returns bytes done (estimated) and speed over the last ~30s.
 func (d *Download) Progress() (int64, float64) {
-	done, _ := blobStats(d.ID)
+	done, _ := BlobStats(d.ID)
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.cmd != nil && d.cmd.Process != nil {

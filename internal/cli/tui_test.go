@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"errors"
@@ -6,6 +6,9 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"mlxpress/internal/engine"
+	"mlxpress/internal/testenv"
 )
 
 func update(t *testing.T, m *model, msg tea.Msg) tea.Cmd {
@@ -31,7 +34,7 @@ func expectView(t *testing.T, m model, parts ...string) {
 }
 
 func TestSearchToDetailsAndBack(t *testing.T) {
-	newHub(t)
+	testenv.NewHub(t)
 	m := newModel()
 	update(t, &m, tea.WindowSizeMsg{Width: 120, Height: 26})
 	expectView(t, m, "searching Hugging Face")
@@ -39,33 +42,33 @@ func TestSearchToDetailsAndBack(t *testing.T) {
 	expectView(t, m, "offline")
 	update(t, &m, searchMsg{})
 	expectView(t, m, "no results")
-	update(t, &m, searchMsg{res: []HFModel{{ID: "org/one"}, {ID: dotted}}})
+	update(t, &m, searchMsg{res: []engine.HFModel{{ID: "org/one"}, {ID: testenv.Dotted}}})
 	update(t, &m, tea.KeyMsg{Type: tea.KeyDown})
 	press(t, &m, "j")
 	press(t, &m, "j")
-	expectView(t, m, "▸ "+dotted)
+	expectView(t, m, "▸ "+testenv.Dotted)
 	update(t, &m, tea.KeyMsg{Type: tea.KeyEnter})
-	expectView(t, m, dotted, "loading")
+	expectView(t, m, testenv.Dotted, "loading")
 	update(t, &m, detailMsg{id: "org/one", err: errors.New("stale")})
 	expectView(t, m, "loading")
 	m.ram = 100
-	info := &HFDetail{Gated: "auto", Siblings: []HFSibling{{Size: 70}}}
-	update(t, &m, detailMsg{id: dotted, info: info, arch: ArchInfo{ModelType: "qwen", Bits: 4}})
+	info := &engine.HFDetail{Gated: "auto", Siblings: []engine.HFSibling{{Size: 70}}}
+	update(t, &m, detailMsg{id: testenv.Dotted, info: info, arch: engine.ArchInfo{ModelType: "qwen", Bits: 4}})
 	expectView(t, m, "hf auth login", "4-bit", "tight", "checking", "not downloaded")
-	update(t, &m, supportMsg{modelType: "qwen", s: Support{Known: true, OK: true, Msg: "compatible"}})
+	update(t, &m, supportMsg{modelType: "qwen", s: engine.Support{Known: true, OK: true, Msg: "compatible"}})
 	expectView(t, m, "compatible")
 	update(t, &m, tea.KeyMsg{Type: tea.KeyEsc})
-	expectView(t, m, "▸ "+dotted)
+	expectView(t, m, "▸ "+testenv.Dotted)
 	press(t, &m, "m")
 	expectView(t, m, "all repos", "searching")
 }
 
 func TestLocalNavigationAndDeleteGuards(t *testing.T) {
-	withPlist(t, testPlist)
-	withOpenCode(t, "")
-	h := newHub(t)
-	h.repo(dotted, map[string]string{"config.json": "{}", "model.safetensors": "123"})
-	h.repo("org/partial", map[string]string{"config.json": "{}"})
+	testenv.WithPlist(t, testenv.Plist)
+	testenv.WithOpenCode(t, "")
+	h := testenv.NewHub(t)
+	h.Repo(testenv.Dotted, map[string]string{"config.json": "{}", "model.safetensors": "123"})
+	h.Repo("org/partial", map[string]string{"config.json": "{}"})
 	m := newModel()
 	update(t, &m, tea.WindowSizeMsg{Width: 100, Height: 24})
 	update(t, &m, tea.KeyMsg{Type: tea.KeyTab})
@@ -82,12 +85,12 @@ func TestLocalNavigationAndDeleteGuards(t *testing.T) {
 	press(t, &m, "x")
 	expectView(t, m, "Delete org/partial", "[y/N]")
 	press(t, &m, "n")
-	if m.confirm != nil || !fileExists(repoDir("org/partial")) {
+	if _, exists := engine.IsLocal("org/partial"); m.confirm != nil || !exists {
 		t.Fatal("declining a deletion must keep the repo")
 	}
-	m.dl = &Download{ID: "org/partial", Total: 100}
+	m.dl = &engine.Download{ID: "org/partial", Total: 100}
 	update(t, &m, tickMsg{d: m.dl, done: 50, speed: 5})
-	update(t, &m, tickMsg{d: &Download{}, done: 80})
+	update(t, &m, tickMsg{d: &engine.Download{}, done: 80})
 	expectView(t, m, "50 B / 100 B", "5 B/s")
 	cmd = press(t, &m, "x")
 	update(t, &m, cmd())
@@ -107,18 +110,18 @@ func TestLocalNavigationAndDeleteGuards(t *testing.T) {
 }
 
 func TestDownloadRegistersAndUnregisters(t *testing.T) {
-	withPlist(t, "")
-	withOpenCode(t, "")
-	h := newHub(t)
-	h.repo(dotted, map[string]string{"config.json": "{}", "model.safetensors": "123"})
+	testenv.WithPlist(t, "")
+	testenv.WithOpenCode(t, "")
+	h := testenv.NewHub(t)
+	h.Repo(testenv.Dotted, map[string]string{"config.json": "{}", "model.safetensors": "123"})
 	m := newModel()
-	reload := update(t, &m, dlDoneMsg{id: dotted})
+	reload := update(t, &m, dlDoneMsg{id: testenv.Dotted})
 	update(t, &m, reload())
-	if !m.registered[dotted] || m.statusErr {
+	if !m.registered[testenv.Dotted] || m.statusErr {
 		t.Fatal(m.status)
 	}
-	update(t, &m, removeCmd(dotted)())
-	if m.statusErr || ocRegistered()[dotted] || !fileExists(repoDir(dotted)) {
+	update(t, &m, removeCmd(testenv.Dotted)())
+	if _, downloaded := engine.IsLocal(testenv.Dotted); m.statusErr || engine.Registered()[testenv.Dotted] || !downloaded {
 		t.Fatal(m.status)
 	}
 	update(t, &m, addCmd("org/missing")())
