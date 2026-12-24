@@ -13,8 +13,8 @@ Domain language for MLXpress. Use these words in code, PRs and UI copy.
 | **Server default** | The `--model` argument in the launchd plist. Changing it restarts the server. Other models load lazily on first request. |
 | **Repo / model id** | A Hugging Face repo id such as `mlx-community/Qwen3.6-35B-A3B-4bit`. Dots are literal, so escape them in gjson paths (`esc`). |
 | **HF cache** | `~/.cache/huggingface/hub` (or `HF_HUB_CACHE`). Each repo lives in `models--org--name/` with `blobs/`, `refs/main` and `snapshots/<sha>/`. |
-| **Pull** | Download a repo with `hf download`, then register and test it. It can be resumed, and partial files are kept. |
-| **Partial** | A repo with `.incomplete` blobs or a snapshot missing a weight from its safetensors index. |
+| **Pull** | Download a repo with `hf download` and register it by default. The app also tests it. It can be resumed, and partial files are kept. |
+| **Partial** | A repo with unfinished blobs, missing config or unavailable weights. A leftover partial marker is ignored when its completed blob resolves. |
 | **Register** | Add a model under `provider.mlx.models` in OpenCode's `opencode.json`. It sets `tool_call`, `reasoning` and a context limit capped at 131072. |
 | **Support check** | Importing `mlx_lm.models.<model_type>` with the installed mlx-lm to tell whether it can load the architecture. |
 | **Fit** | The model size against RAM: `ok` up to 60%, `tight` up to 85%, then `no`. |
