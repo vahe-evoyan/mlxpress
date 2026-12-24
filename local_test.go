@@ -137,6 +137,7 @@ func TestLocalReasoning(t *testing.T) {
 }
 
 func TestDeleteModelKeepsSharedBlobs(t *testing.T) {
+	withPlist(t, "")
 	h := newHub(t)
 	shared := filepath.Join(h.dir, "blobs")
 	h.write(filepath.Join(shared, "only-a"), "a")
@@ -211,5 +212,45 @@ func TestRegisterLocal(t *testing.T) {
 		if _, err := registerLocal(id); err == nil {
 			t.Errorf("registerLocal(%s) should fail", id)
 		}
+	}
+}
+
+func TestSnapshotRequiresUsableWeights(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		index      string
+		brokenLink bool
+	}{
+		{name: "empty index", index: `{"weight_map":{}}`},
+		{name: "invalid index with one shard", index: `{"weight_map":`},
+		{name: "broken single file", brokenLink: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHub(t)
+			const id = "org/incomplete"
+			files := map[string]string{"config.json": "{}", "model.safetensors": "weight"}
+			if tc.index != "" {
+				files["model.safetensors.index.json"] = tc.index
+			}
+			base := h.repo(id, files)
+			if tc.brokenLink {
+				if err := os.Remove(filepath.Join(base, "blobs", "sha-model.safetensors")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if snapshotComplete(id) {
+				t.Fatal("incomplete weights reported ready")
+			}
+		})
+	}
+}
+
+func TestDeleteProtectsServerDefault(t *testing.T) {
+	withPlist(t, testPlist)
+	h := newHub(t)
+	id := serverDefaultModel()
+	base := h.repo(id, map[string]string{"config.json": "{}", "model.safetensors": "weight"})
+	if err := deleteModel(id); err == nil || !fileExists(base) {
+		t.Fatal("the engine must preserve the server default")
 	}
 }

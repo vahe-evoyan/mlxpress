@@ -17,6 +17,8 @@ import (
 
 var errCancelled = errors.New("download cancelled")
 
+const maxAttempts = 6
+
 type tailBuf struct {
 	mu sync.Mutex
 	b  []byte
@@ -56,34 +58,35 @@ func (t *tailBuf) LastLine() string {
 // retrying transient failures. Every attempt resumes: files that finished
 // are kept by hf.
 type Download struct {
-	ID          string
-	Total       int64
-	Start       time.Time
-	StartBytes  int64
-	MaxAttempts int
-	// OnRetry is called (from a background goroutine) before each retry.
-	OnRetry func(attempt int, err error)
-
-	mu        sync.Mutex
-	cmd       *exec.Cmd
-	base      int64 // complete bytes on disk when the current attempt began
-	attempt   int
-	cancelled bool
-	samples   []sample
-	out       *tailBuf
-	done      chan error
+	ID         string
+	Total      int64
+	Start      time.Time
+	StartBytes int64
+	mu         sync.Mutex
+	cmd        *exec.Cmd
+	base       int64 // complete bytes on disk when the current attempt began
+	attempt    int
+	cancelled  chan struct{}
+	samples    []sample
+	out        *tailBuf
+	done       chan error
 }
 
-func startDownload(id string, total int64) (*Download, error) {
+func startDownload(id string, total int64, onRetry func(int, error)) (*Download, error) {
 	if hfBin() == "" {
 		return nil, fmt.Errorf("hf CLI not found (expected in the mlx-lm uv tool or on PATH)")
 	}
-	d := &Download{ID: id, Total: total, Start: time.Now(), MaxAttempts: 6, out: &tailBuf{}, done: make(chan error, 1)}
+	d := &Download{
+		ID: id, Total: total, Start: time.Now(),
+		cancelled: make(chan struct{}),
+		out:       &tailBuf{},
+		done:      make(chan error, 1),
+	}
 	d.StartBytes, _ = blobStats(id)
 	if err := d.launch(); err != nil {
 		return nil, err
 	}
-	go d.loop()
+	go d.loop(onRetry)
 	return d, nil
 }
 
@@ -96,45 +99,49 @@ func (d *Download) launch() error {
 	// own process group: terminal keys don't reach it, and we can stop it cleanly
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	base, _ := blobStats(d.ID)
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.IsCancelled() {
+		return errCancelled
+	}
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	d.mu.Lock()
 	d.cmd, d.base = cmd, base
 	d.attempt++
-	d.mu.Unlock()
 	return nil
 }
 
-func (d *Download) loop() {
+func (d *Download) loop(onRetry func(int, error)) {
 	for {
 		d.mu.Lock()
 		cmd := d.cmd
 		d.mu.Unlock()
 		err := cmd.Wait()
-		if err == nil {
-			d.done <- nil
-			return
-		}
+		d.mu.Lock()
+		d.cmd = nil
+		d.mu.Unlock()
 		if d.IsCancelled() {
 			d.done <- errCancelled
 			return
 		}
+		if err == nil {
+			d.done <- nil
+			return
+		}
 		err = fmt.Errorf("hf download failed: %s", d.out.LastLine())
-		if d.Attempt() >= d.MaxAttempts {
+		if d.Attempt() >= maxAttempts {
 			d.done <- err
 			return
 		}
-		if d.OnRetry != nil {
-			d.OnRetry(d.Attempt()+1, err)
+		if onRetry != nil {
+			onRetry(d.Attempt()+1, err)
 		}
-		// back off, but notice a cancel while waiting
-		for i := 0; i < 5*d.Attempt(); i++ {
-			if d.IsCancelled() {
-				d.done <- errCancelled
-				return
-			}
-			time.Sleep(time.Second)
+		select {
+		case <-d.cancelled:
+			d.done <- errCancelled
+			return
+		case <-time.After(5 * time.Second * time.Duration(d.Attempt())):
 		}
 		if err := d.launch(); err != nil {
 			d.done <- err
@@ -150,9 +157,12 @@ func (d *Download) Attempt() int {
 }
 
 func (d *Download) IsCancelled() bool {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	return d.cancelled
+	select {
+	case <-d.cancelled:
+		return true
+	default:
+		return false
+	}
 }
 
 // Wait blocks until the download finishes, fails for good, or is cancelled
@@ -161,19 +171,24 @@ func (d *Download) Wait() error { return <-d.done }
 
 func (d *Download) Cancel() {
 	d.mu.Lock()
-	d.cancelled = true
-	cmd := d.cmd
-	d.mu.Unlock()
-	if cmd != nil && cmd.Process != nil {
-		pid := cmd.Process.Pid
-		_ = syscall.Kill(-pid, syscall.SIGINT)
-		go func() {
-			time.Sleep(5 * time.Second)
-			if cmd.ProcessState == nil {
-				_ = syscall.Kill(-pid, syscall.SIGKILL)
-			}
-		}()
+	defer d.mu.Unlock()
+	if d.IsCancelled() {
+		return
 	}
+	close(d.cancelled)
+	cmd := d.cmd
+	if cmd == nil {
+		return
+	}
+	pid := cmd.Process.Pid
+	_ = syscall.Kill(-pid, syscall.SIGINT)
+	time.AfterFunc(5*time.Second, func() {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		if d.cmd == cmd {
+			_ = syscall.Kill(-pid, syscall.SIGKILL)
+		}
+	})
 }
 
 var xetBytesRe = regexp.MustCompile(`observed bytes sent so far = (\d+)`)
