@@ -421,7 +421,7 @@ func (m model) confirmDelete(lm LocalModel) (tea.Model, tea.Cmd) {
 		return m, setStatus("Stop the download first (c)", true)
 	}
 	prompt := fmt.Sprintf("Delete %s (%s) from disk and OpenCode?", lm.ID, fmtBytes(lm.Size))
-	if strings.EqualFold(lm.ID, m.serverDef) {
+	if isServerDefault(lm.ID) {
 		return m, setStatus("Set another server default before deleting "+lm.ID, true)
 	}
 	id := lm.ID

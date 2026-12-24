@@ -272,3 +272,14 @@ func TestResumeIgnoresOnlySupersededPartials(t *testing.T) {
 		t.Errorf("unrelated partial = %+v, want partial and 9 bytes", got)
 	}
 }
+
+func TestDeleteProtectsDefaultCacheAliases(t *testing.T) {
+	withPlist(t, testPlist)
+	h := newHub(t)
+	id := serverDefaultModel()
+	base := h.repo(id, map[string]string{"config.json": "{}", "model.safetensors": "weight"})
+	alias := strings.ReplaceAll(id, "/", "--")
+	if err := deleteModel(alias); err == nil || !fileExists(base) {
+		t.Fatal("an alias must not bypass default protection")
+	}
+}

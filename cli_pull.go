@@ -37,12 +37,10 @@ func cliPull(id string, register bool) {
 	if free := freeDisk(); free >= 0 && total-have > free {
 		pullFail(fmt.Errorf("need %s, only %s free", fmtBytes(total-have), fmtBytes(free)))
 	}
+	// Keep all output on this goroutine, including retries from a fast failure.
+	retries := make(chan pullEvent, maxAttempts)
 	onRetry := func(attempt int, err error) {
-		if jsonOut {
-			emit(pullEvent{Event: "retry", ID: id, Attempt: attempt, Error: err.Error()})
-		} else {
-			fmt.Printf("  %v — retrying (attempt %d/%d)\n", err, attempt, maxAttempts)
-		}
+		retries <- pullEvent{Event: "retry", ID: id, Attempt: attempt, Error: err.Error()}
 	}
 	dl, err := startDownload(id, total, onRetry)
 	if err != nil {
@@ -50,8 +48,7 @@ func cliPull(id string, register bool) {
 	}
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
-	done := make(chan error, 1)
-	go func() { done <- dl.Wait() }()
+	defer signal.Stop(sig)
 
 	interval := 10 * time.Second
 	if jsonOut {
@@ -66,14 +63,20 @@ func cliPull(id string, register bool) {
 		select {
 		case <-sig:
 			dl.Cancel()
-			<-done //nolint:errcheck // cancelled on purpose; its error is expected
+			_ = dl.Wait()
 			if jsonOut {
 				emit(pullEvent{Event: "cancelled", ID: id})
 			} else {
 				fmt.Println("\nCancelled. Partial files kept; run pull again to resume.")
 			}
 			os.Exit(130)
-		case err := <-done:
+		case retry := <-retries:
+			if jsonOut {
+				emit(retry)
+			} else {
+				fmt.Printf("  %s — retrying (attempt %d/%d)\n", retry.Error, retry.Attempt, maxAttempts)
+			}
+		case err := <-dl.done:
 			if errors.Is(err, errCancelled) {
 				os.Exit(130)
 			}
@@ -91,7 +94,6 @@ func cliPull(id string, register bool) {
 			if jsonOut {
 				emit(pullEvent{Event: "done", ID: id, Done: total, Total: total, Message: msg})
 			} else {
-				fmt.Println("Download complete.")
 				fmt.Println(msg)
 			}
 			return

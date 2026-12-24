@@ -85,10 +85,27 @@ func blobTargets(id string) []string {
 	return out
 }
 
+// Distinct spellings can refer to one cache directory on macOS.
+func isServerDefault(id string) bool {
+	def := serverDefaultModel()
+	if def == "" {
+		return false
+	}
+	if id == def {
+		return true
+	}
+	target, err := os.Stat(repoDir(id))
+	if err != nil {
+		return false
+	}
+	current, err := os.Stat(repoDir(def))
+	return err == nil && os.SameFile(target, current)
+}
+
 // deleteModel removes a repo from the cache, including shared blobs that
 // no other repo links to.
 func deleteModel(id string) error {
-	if def := serverDefaultModel(); def != "" && strings.EqualFold(id, def) {
+	if isServerDefault(id) {
 		return fmt.Errorf("%s is the MLX server's default model; set another default first", id)
 	}
 	if _, ok := isLocal(id); !ok {
