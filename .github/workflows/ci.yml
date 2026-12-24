@@ -21,6 +21,8 @@ jobs:
   engine:
     runs-on: xcode-27
     timeout-minutes: 15
+    permissions:
+      contents: write   # only used on main, to publish the coverage badge
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -43,6 +45,23 @@ jobs:
             go tool cover -func=dist/coverage.out | awk '$3 != "0.0%"' | tail -n 25
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      # The README badge reads coverage.json (shields.io endpoint format) from
+      # the orphan `badges` branch, rewritten as a single commit on each push.
+      - name: Publish the coverage badge
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pct=$(go tool cover -func=dist/coverage.out | awk '/^total:/ {sub("%", "", $3); print $3}')
+          color=$(awk -v p="$pct" 'BEGIN { print (p >= 70 ? "brightgreen" : p >= 50 ? "yellow" : p >= 30 ? "orange" : "red") }')
+          dir=$(mktemp -d)
+          printf '{"schemaVersion":1,"label":"coverage","message":"%s%%","color":"%s"}\n' "$pct" "$color" > "$dir/coverage.json"
+          cd "$dir"
+          git init -q -b badges
+          git add coverage.json
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "Coverage ${pct}% at ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" badges
 
   # Builds the menu bar app bundle exactly like a release: Go engine + Swift
   # app + actool asset catalog + ad-hoc signing. Xcode 27 matches local dev.
