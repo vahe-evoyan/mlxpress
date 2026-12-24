@@ -73,6 +73,10 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      - name: Swift formatting
+        run: xcrun swift-format lint --strict --recursive app/Sources app/Tests
+      - name: Swift tests
+        run: swift test --package-path app
       - name: Build MLXpress.app
         run: scripts/build-app.sh
       - name: Check bundle

@@ -14,7 +14,7 @@
 ## Driving it
 
 - Unit level: `go test ./...` (`scripts/verify.sh`).
-- Contract level: run the command with `--json` and validate it with `jq -e`. Field renames break the app silently: `app/Sources/MLXpress/Engine.swift` decodes these keys into `Decodable` structs with `.convertFromSnakeCase`, so check those structs before renaming or removing a field.
+- Contract level: run the command with `--json` and validate it with `jq -e`. Field renames break the app silently: `app/Sources/MLXpress/EngineModels.swift` decodes these keys into `Decodable` structs with `.convertFromSnakeCase`, so check those structs before renaming or removing a field.
 - TUI: run it in a terminal pane and read the screen (for example with `rex` pane output).
 
 ## Gotchas

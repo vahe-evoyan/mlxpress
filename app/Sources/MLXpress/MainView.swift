@@ -40,7 +40,8 @@ enum WindowPresence {
 
 struct MainView: View {
     @ObservedObject var state: AppState
-    @State private var pane: Pane? = Pane(rawValue: ProcessInfo.processInfo.environment["MLXPRESS_PANE"] ?? "") ?? .library
+    @State private var pane: Pane? =
+        Pane(rawValue: ProcessInfo.processInfo.environment["MLXPRESS_PANE"] ?? "") ?? .library
 
     var body: some View {
         if state.needsSetup {
@@ -170,7 +171,8 @@ struct DownloadPanel: View {
 
     private var detail: String {
         guard download.total > 0 else { return "Starting…" }
-        return "\(Int(download.fraction * 100))% · \(Fmt.bytes(download.done)) of \(Fmt.bytes(download.total)) · \(Fmt.bytes(Int64(download.speed)))/s · \(Fmt.eta(left: download.total - download.done, speed: download.speed))"
+        return
+            "\(Int(download.fraction * 100))% · \(Fmt.bytes(download.done)) of \(Fmt.bytes(download.total)) · \(Fmt.bytes(Int64(download.speed)))/s · \(Fmt.eta(left: download.total - download.done, speed: download.speed))"
     }
 }
 

@@ -1,112 +1,5 @@
 import Foundation
 
-// MARK: - JSON models (mirror `mlxpress ... --json`)
-
-struct ServerStatus: Decodable, Equatable {
-    var serverUp: Bool
-    var serverLoaded: Bool
-    var serverUrl: String
-    var defaultModel: String
-    var mlxLmVersion: String
-    var ram: Int64
-    var diskFree: Int64
-    var hubDir: String
-    var opencodeConfig: String
-    var plistPath: String
-    var logPath: String
-    var version: String
-    /// nil from engines older than first-run setup; treat as ready
-    var setupReady: Bool?
-}
-
-struct SetupInfo: Decodable, Equatable {
-    var ready: Bool
-    var uv: String
-    var mlxLm: String
-    var hf: Bool
-    var server: Bool
-    var opencode: Bool
-    var missing: [String]
-}
-
-struct SetupEvent: Decodable {
-    var event: String
-    var step: String?
-    var state: String?
-    var message: String?
-    var error: String?
-    var setup: SetupInfo?
-}
-
-struct LocalModel: Decodable, Identifiable, Equatable {
-    var id: String
-    var size: Int64
-    var partial: Bool
-    var inOpencode: Bool
-    var serverDefault: Bool
-}
-
-struct SearchResult: Decodable, Identifiable, Equatable {
-    var id: String
-    var downloads: Int
-    var likes: Int
-    var lastModified: String
-    var gated: Bool
-    var local: Bool
-    var partial: Bool
-    var inOpencode: Bool
-}
-
-struct ModelInfo: Decodable, Equatable {
-    var id: String
-    var size: Int64
-    var files: Int
-    var lastModified: String
-    var gated: Bool
-    var modelType: String
-    var context: Int
-    var bits: Int
-    var supportKnown: Bool
-    var supported: Bool
-    var supportMsg: String
-    var fit: String
-    var ram: Int64
-    var local: Bool
-    var partial: Bool
-    var localSize: Int64
-    var inOpencode: Bool
-    var serverDefault: Bool
-    var url: String
-}
-
-struct ActionResult: Decodable {
-    var ok: Bool
-    var message: String?
-    var error: String?
-}
-
-struct PullEvent: Decodable {
-    var event: String
-    var id: String
-    var done: Int64?
-    var total: Int64?
-    var speed: Double?
-    var attempt: Int?
-    var message: String?
-    var error: String?
-}
-
-struct TestResult: Decodable, Equatable {
-    var id: String
-    var ok: Bool
-    var chatOk: Bool
-    var toolOk: Bool
-    var reply: String
-    var reasoning: Bool
-    var error: String?
-    var seconds: Double
-}
-
 enum EngineError: LocalizedError {
     case failed(String)
     var errorDescription: String? {
@@ -129,6 +22,43 @@ enum Engine {
         d.keyDecodingStrategy = .convertFromSnakeCase
         return d
     }()
+
+    /// Consume each JSON event in order. A command finishes only after EOF and process exit.
+    @MainActor
+    @discardableResult
+    static func stream<Event: Decodable>(
+        _ type: Event.Type,
+        _ args: [String],
+        executable: URL = binary,
+        receive: @escaping @MainActor (Event) -> Void,
+        finished: @escaping @MainActor (Int32) async -> Void
+    ) throws -> Process {
+        let process = Process()
+        process.executableURL = executable
+        process.arguments = args + ["--json"]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+
+        Task.detached {
+            do {
+                for try await line in pipe.fileHandleForReading.bytes.lines {
+                    let event = try decoder.decode(type, from: Data(line.utf8))
+                    await receive(event)
+                }
+            } catch {
+                try? pipe.fileHandleForReading.close()
+                if process.isRunning { process.terminate() }
+                process.waitUntilExit()
+                await finished(1)
+                return
+            }
+            process.waitUntilExit()
+            await finished(process.terminationStatus)
+        }
+        return process
+    }
 
     static func run(_ args: [String]) async throws -> Data {
         try await withCheckedThrowingContinuation { cont in
@@ -165,46 +95,5 @@ enum Engine {
         let r = try await decode(ActionResult.self, args)
         guard r.ok else { throw EngineError.failed(r.error ?? "failed") }
         return r.message ?? ""
-    }
-}
-
-// MARK: - Formatting
-
-enum Fmt {
-    static func bytes(_ n: Int64) -> String {
-        let d = Double(n)
-        switch n {
-        case 1_000_000_000...: return String(format: "%.1f GB", d / 1e9)
-        case 1_000_000...: return String(format: "%.0f MB", d / 1e6)
-        case 1_000...: return String(format: "%.0f kB", d / 1e3)
-        default: return "\(n) B"
-        }
-    }
-
-    static func count(_ n: Int) -> String {
-        switch n {
-        case 1_000_000...: return String(format: "%.1fM", Double(n) / 1e6)
-        case 1_000...: return String(format: "%.1fk", Double(n) / 1e3)
-        default: return "\(n)"
-        }
-    }
-
-    static func eta(left: Int64, speed: Double) -> String {
-        guard speed > 0, left > 0 else { return "—" }
-        let s = Int(Double(left) / speed)
-        if s >= 3600 { return String(format: "%dh %02dm", s / 3600, (s % 3600) / 60) }
-        return String(format: "%dm %02ds", s / 60, s % 60)
-    }
-
-    static func date(_ iso: String) -> String { String(iso.prefix(10)) }
-
-    static func org(_ id: String) -> String {
-        guard let i = id.firstIndex(of: "/") else { return "" }
-        return String(id[..<i])
-    }
-
-    static func name(_ id: String) -> String {
-        guard let i = id.firstIndex(of: "/") else { return id }
-        return String(id[id.index(after: i)...])
     }
 }

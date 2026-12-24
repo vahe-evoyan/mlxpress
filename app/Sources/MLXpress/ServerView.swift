@@ -33,10 +33,12 @@ struct ServerView: View {
                 }
                 VStack(alignment: .leading, spacing: DS.Space.xs) {
                     Text(state.serverState).font(.dsTitle)
-                    Text(state.status?.serverUp == true
-                         ? "OpenCode can reach your local models at \(state.status?.serverUrl ?? "")/v1"
-                         : "Start the server to use local models from OpenCode.")
-                        .foregroundStyle(.secondary)
+                    Text(
+                        state.status?.serverUp == true
+                            ? "OpenCode can reach your local models at \(state.status?.serverUrl ?? "")/v1"
+                            : "Start the server to use local models from OpenCode."
+                    )
+                    .foregroundStyle(.secondary)
                 }
                 Spacer()
                 GlassEffectContainer(spacing: DS.Space.s) {
@@ -73,20 +75,24 @@ struct ServerView: View {
 
     private var defaultModel: some View {
         VStack(alignment: .leading, spacing: DS.Space.m) {
-            SectionHeader(title: "Default model",
-                          subtitle: "Loaded when the server starts. Any downloaded model can still be requested by name.")
+            SectionHeader(
+                title: "Default model",
+                subtitle: "Loaded when the server starts. Any downloaded model can still be requested by name.")
             Card {
                 HStack(spacing: DS.Space.m) {
                     if let d = state.status?.defaultModel, !d.isEmpty {
                         ModelGlyph(id: d, size: 32)
                     }
-                    Picker("Default model", selection: Binding(
-                        get: { state.status?.defaultModel ?? "" },
-                        set: { id in
-                            guard !id.isEmpty, id != state.status?.defaultModel else { return }
-                            Task { await state.setDefault(id) }
-                        }
-                    )) {
+                    Picker(
+                        "Default model",
+                        selection: Binding(
+                            get: { state.status?.defaultModel ?? "" },
+                            set: { id in
+                                guard !id.isEmpty, id != state.status?.defaultModel else { return }
+                                Task { await state.setDefault(id) }
+                            }
+                        )
+                    ) {
                         ForEach(state.readyModels) { m in
                             Text(m.id).tag(m.id)
                         }

@@ -10,11 +10,16 @@ Words like *library*, *pull*, *register* and *server default* have exact meaning
 ## Layout
 
 ```text
-main.go        CLI commands, --json output, formatting helpers
-tui.go         Bubble Tea TUI (search, local, detail screens)
+main.go        CLI dispatch, version and shared output helpers
+cli.go         CLI commands and JSON responses
+cli_pull.go    pull lifecycle, signals and streamed JSON events
+format.go      shared engine formatting helpers
+tui.go         Bubble Tea state updates and commands
+tui_view.go    search, local and detail rendering
 hf.go          Hugging Face API: search, repo detail, config.json -> ArchInfo
 download.go    `hf download` subprocess, progress, cancel/resume
-local.go       HF cache scan, completeness, delete, mlx-lm support check
+local.go       HF cache scan, completeness and deletion
+support.go     mlx-lm support, tool paths and memory fit
 setup.go       first-run setup: find uv, install mlx-lm as a uv tool, Metal check
 opencode.go    OpenCode provider registration in opencode.json
 server.go      launchd agent control, plist readers, chat smoke test
@@ -29,7 +34,7 @@ scripts/       verify.sh, build-app.sh, notarize.sh, mutation.sh, check-agent-co
 | What | Command |
 |---|---|
 | Full local gate (what CI runs) | `scripts/verify.sh` |
-| Same, plus build the app bundle | `scripts/verify.sh --app` |
+| Same, plus Swift formatting, tests and app bundle | `scripts/verify.sh --app` |
 | Build and install the app and CLI | `scripts/build-app.sh --install` |
 | One test | `go test -run TestOcAdd -v ./...` |
 | Mutation testing (releases only) | `scripts/mutation.sh` |

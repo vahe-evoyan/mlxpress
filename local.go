@@ -3,9 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"syscall"
@@ -44,18 +42,25 @@ type LocalModel struct {
 }
 
 func blobStats(id string) (size int64, partial bool) {
-	entries, err := os.ReadDir(filepath.Join(repoDir(id), "blobs"))
+	dir := filepath.Join(repoDir(id), "blobs")
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return 0, false
 	}
 	for _, e := range entries {
 		// newer hf versions store blobs in a shared, content-addressed
 		// hub/blobs/ and symlink them from the repo: Stat follows links
-		info, err := os.Stat(filepath.Join(repoDir(id), "blobs", e.Name()))
+		info, err := os.Stat(filepath.Join(dir, e.Name()))
 		if err != nil || !info.Mode().IsRegular() {
 			continue
 		}
-		if strings.HasSuffix(e.Name(), ".incomplete") {
+		if stem, incomplete := strings.CutSuffix(e.Name(), ".incomplete"); incomplete {
+			// Xet can leave <hash>.<nonce>.incomplete after a successful
+			// resume. Count only the final blob if it now resolves.
+			hash := strings.TrimSuffix(stem, filepath.Ext(stem))
+			if regularFile(filepath.Join(dir, stem)) || (hash != stem && regularFile(filepath.Join(dir, hash))) {
+				continue
+			}
 			partial = true
 		}
 		size += info.Size()
@@ -80,12 +85,38 @@ func blobTargets(id string) []string {
 	return out
 }
 
+// Distinct spellings can refer to one cache directory on macOS.
+func isServerDefault(id string) bool {
+	def := serverDefaultModel()
+	if def == "" {
+		return false
+	}
+	if id == def {
+		return true
+	}
+	target, err := os.Stat(repoDir(id))
+	if err != nil {
+		return false
+	}
+	current, err := os.Stat(repoDir(def))
+	return err == nil && os.SameFile(target, current)
+}
+
 // deleteModel removes a repo from the cache, including shared blobs that
 // no other repo links to.
 func deleteModel(id string) error {
+	if isServerDefault(id) {
+		return fmt.Errorf("%s is the MLX server's default model; set another default first", id)
+	}
+	if _, ok := isLocal(id); !ok {
+		return fmt.Errorf("%s is not downloaded", id)
+	}
 	mine := blobTargets(id)
 	used := map[string]bool{}
-	others, _ := scanLocal()
+	others, err := scanLocal()
+	if err != nil {
+		return err
+	}
 	for _, o := range others {
 		if o.ID == id {
 			continue
@@ -163,23 +194,37 @@ func localModel(id string) LocalModel {
 // the safetensors index are present (symlinks resolve).
 func snapshotComplete(id string) bool {
 	snap := snapshotDir(id)
-	if snap == "" || !fileExists(filepath.Join(snap, "config.json")) {
+	if snap == "" || !regularFile(filepath.Join(snap, "config.json")) {
 		return false
 	}
 	var idx struct {
 		WeightMap map[string]string `json:"weight_map"`
 	}
-	if readJSON(filepath.Join(snap, "model.safetensors.index.json"), &idx) == nil {
-		for _, f := range idx.WeightMap {
-			if !fileExists(filepath.Join(snap, f)) {
-				return false
+	index := filepath.Join(snap, "model.safetensors.index.json")
+	if _, err := os.Lstat(index); os.IsNotExist(err) {
+		// Only a missing index indicates a single-file model.
+		weights, _ := filepath.Glob(filepath.Join(snap, "*.safetensors"))
+		for _, path := range weights {
+			if regularFile(path) {
+				return true
 			}
 		}
-		return true
+		return false
 	}
-	// single-file models
-	m, _ := filepath.Glob(filepath.Join(snap, "*.safetensors"))
-	return len(m) > 0
+	if err := readJSON(index, &idx); err != nil || len(idx.WeightMap) == 0 {
+		return false
+	}
+	for _, name := range idx.WeightMap {
+		if !regularFile(filepath.Join(snap, name)) {
+			return false
+		}
+	}
+	return true
+}
+
+func regularFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
 }
 
 func localConfig(id string) map[string]any {
@@ -215,92 +260,6 @@ func localReasoning(id string) bool {
 		}
 	}
 	return false
-}
-
-// --- mlx-lm installation ---
-
-func uvToolBin(name string) string {
-	return filepath.Join(home(), ".local", "share", "uv", "tools", "mlx-lm", "bin", name)
-}
-
-func mlxPython() string {
-	if p := os.Getenv("MLXPRESS_PYTHON"); p != "" {
-		return p
-	}
-	return uvToolBin("python")
-}
-
-func hfBin() string {
-	if p := uvToolBin("hf"); fileExists(p) {
-		return p
-	}
-	if p, err := exec.LookPath("hf"); err == nil {
-		return p
-	}
-	return ""
-}
-
-const supportScript = `
-import sys, importlib
-try:
-    from mlx_lm.utils import MODEL_REMAPPING
-except Exception:
-    MODEL_REMAPPING = {}
-import mlx_lm
-t = MODEL_REMAPPING.get(sys.argv[1], sys.argv[1])
-try:
-    importlib.import_module("mlx_lm.models." + t)
-    print("ok", mlx_lm.__version__)
-except ImportError:
-    print("missing", mlx_lm.__version__)
-`
-
-// Support describes whether the installed mlx-lm can load an architecture.
-type Support struct {
-	Known   bool // false if we could not determine
-	OK      bool
-	Version string
-	Msg     string
-}
-
-func checkSupport(modelType string) Support {
-	if modelType == "" {
-		return Support{Msg: "architecture unknown (no config.json)"}
-	}
-	out, err := exec.Command(mlxPython(), "-c", supportScript, modelType).Output()
-	if err != nil {
-		return Support{Msg: "could not run mlx-lm python: " + err.Error()}
-	}
-	f := strings.Fields(string(out))
-	if len(f) < 2 {
-		return Support{Msg: "unexpected output: " + string(out)}
-	}
-	s := Support{Known: true, OK: f[0] == "ok", Version: f[1]}
-	if s.OK {
-		s.Msg = "supported by installed mlx-lm " + s.Version
-	} else {
-		s.Msg = "NOT supported by installed mlx-lm " + s.Version + " (" + modelType + ")"
-	}
-	return s
-}
-
-// --- launchd server ---
-
-func plistPath() string {
-	return filepath.Join(home(), "Library", "LaunchAgents", "com.local.mlx-lm-server.plist")
-}
-
-var modelArgRe = regexp.MustCompile(`<string>--model</string>\s*<string>([^<]+)</string>`)
-
-func serverDefaultModel() string {
-	b, err := os.ReadFile(plistPath())
-	if err != nil {
-		return ""
-	}
-	if m := modelArgRe.FindSubmatch(b); m != nil {
-		return strings.TrimSpace(string(m[1]))
-	}
-	return ""
 }
 
 // --- system ---

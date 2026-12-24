@@ -16,11 +16,13 @@ struct SetupView: View {
                     .resizable()
                     .frame(width: 96, height: 96)
                 Text("Welcome to MLXpress").font(.dsLargeTitle)
-                Text("Run open models on this Mac's GPU and use them from OpenCode. First, MLXpress installs MLX-LM, Apple's runtime for these models. It takes a few minutes and needs no administrator password.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 460)
+                Text(
+                    "Run open models on this Mac's GPU and use them from OpenCode. First, MLXpress installs MLX-LM, Apple's runtime for these models. It takes a few minutes and needs no administrator password."
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 460)
             }
 
             Card {
@@ -59,11 +61,13 @@ struct SetupView: View {
                 }
                 .frame(maxWidth: 480)
             } else if setup.finished, metalFailed {
-                Text("MLX can't use a GPU on this Mac, so models won't run here. You can still browse and download them.")
-                    .font(.callout)
-                    .foregroundStyle(Tone.caution.color)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 480)
+                Text(
+                    "MLX can't use a GPU on this Mac, so models won't run here. You can still browse and download them."
+                )
+                .font(.callout)
+                .foregroundStyle(Tone.caution.color)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 480)
             }
 
             actions

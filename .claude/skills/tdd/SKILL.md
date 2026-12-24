@@ -46,7 +46,7 @@ Report the evidence, not just the outcome:
 
 Adapted from [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT, see `../LICENSE-pstack`).
 
-- **Cheap test paths:** anything in `hf.go`, `local.go`, `opencode.go`, the plist readers in `server.go`, and the formatters in `main.go` and `tui.go`. Copy the existing helpers: `newHub` / `fakeHub.repo` build a fake HF cache, `withOpenCode` gives a temporary `opencode.json`, and `withPlist` gives a temporary launchd plist.
+- **Cheap test paths:** anything in `hf.go`, `local.go`, `opencode.go`, the plist readers in `server.go`, and the formatters in `format.go` and `tui_view.go`. Copy the existing helpers: `newHub` / `fakeHub.repo` build a fake HF cache, `withOpenCode` gives a temporary `opencode.json`, and `withPlist` gives a temporary launchd plist.
 - **No cheap path:** launchd control, real downloads, the HF network API, and SwiftUI views. Use the `verify-mlxpress` skill for these and say so in the PR.
 - **Run one test:** `go test -run TestName -v ./...`. Run the whole gate with `scripts/verify.sh`.
 - **Mutation check of a new test:** `scripts/mutation.sh --diff main` shows whether the new test kills the mutants in the code it covers.

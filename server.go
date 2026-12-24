@@ -15,6 +15,14 @@ import (
 
 const launchdLabel = "com.local.mlx-lm-server"
 
+func plistPath() string {
+	return filepath.Join(home(), "Library", "LaunchAgents", "com.local.mlx-lm-server.plist")
+}
+
+var modelArgRe = regexp.MustCompile(`<string>--model</string>\s*<string>([^<]+)</string>`)
+
+func serverDefaultModel() string { return plistArg("--model") }
+
 func launchdTarget() string { return fmt.Sprintf("gui/%d", os.Getuid()) }
 
 func plistArg(flag string) string {

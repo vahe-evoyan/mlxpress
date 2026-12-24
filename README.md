@@ -21,6 +21,7 @@
   <a href="https://vahe-evoyan.github.io/mlxpress/">Website</a> ·
   <a href="#install">Install</a> ·
   <a href="#use">Use</a> ·
+  <a href="docs/walkthrough.md">Video walkthrough</a> ·
   <a href="#development">Development</a>
 </p>
 
@@ -41,13 +42,20 @@ Requires a Mac with Apple silicon and macOS 26 or later.
 
 ## Use
 
+Follow the [illustrated walkthrough](docs/walkthrough.md) or watch the VM recordings of [first launch](docs/media/setup.mp4), [download and resume](docs/media/journey.mp4) and [OpenCode registration and testing](docs/media/library.mp4).
+
 ```sh
 mlxpress setup                # first run: install mlx-lm with uv (safe to rerun)
 mlxpress                      # TUI: 1 = search Hugging Face, 2 = local models
 mlxpress search qwen4 4bit    # search MLX repos
 mlxpress info <repo>          # size, architecture, mlx-lm support, context
 mlxpress pull <repo>          # download + register in OpenCode
-mlxpress list | add | remove <repo>
+mlxpress list                 # downloaded models and registration state
+mlxpress add <repo>           # register a model already on disk
+mlxpress remove <repo>        # unregister while keeping files
+mlxpress set-default <repo>   # create or restart the server with this model
+mlxpress status               # endpoint, runtime and default model
+mlxpress test <repo> --json   # check chat and tool calling
 ```
 
 TUI keys:
@@ -87,9 +95,13 @@ There is also a menu bar app in `app/`; `scripts/build-app.sh --install` builds 
 
 ```sh
 scripts/verify.sh          # gofmt, golangci-lint, vet, race tests, agent-config lint (= CI)
-scripts/verify.sh --app    # plus the app bundle
+scripts/verify.sh --app    # plus Swift formatting, tests and signed app bundle
 scripts/mutation.sh        # mutation testing (Gremlins): release-time only
 ```
+
+The app checks require full Xcode. The Swift formatter uses four spaces and a 120-column target from [app/.swift-format](app/.swift-format). Run `xcrun swift-format format --in-place --recursive app/Sources app/Tests` to apply it with Xcode selected.
+
+The tests use temporary caches and config files, a local HTTP server, a stub Hugging Face transport and temporary executables for hf and launchctl. View per-function Go coverage with `go tool cover -func=dist/coverage.out` after verification.
 
 CI (`.github/workflows`):
 

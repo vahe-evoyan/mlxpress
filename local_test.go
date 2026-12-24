@@ -137,6 +137,7 @@ func TestLocalReasoning(t *testing.T) {
 }
 
 func TestDeleteModelKeepsSharedBlobs(t *testing.T) {
+	withPlist(t, "")
 	h := newHub(t)
 	shared := filepath.Join(h.dir, "blobs")
 	h.write(filepath.Join(shared, "only-a"), "a")
@@ -211,5 +212,74 @@ func TestRegisterLocal(t *testing.T) {
 		if _, err := registerLocal(id); err == nil {
 			t.Errorf("registerLocal(%s) should fail", id)
 		}
+	}
+}
+
+func TestSnapshotRequiresUsableWeights(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		index      string
+		brokenLink bool
+	}{
+		{name: "empty index", index: `{"weight_map":{}}`},
+		{name: "invalid index with one shard", index: `{"weight_map":`},
+		{name: "broken single file", brokenLink: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHub(t)
+			const id = "org/incomplete"
+			files := map[string]string{"config.json": "{}", "model.safetensors": "weight"}
+			if tc.index != "" {
+				files["model.safetensors.index.json"] = tc.index
+			}
+			base := h.repo(id, files)
+			if tc.brokenLink {
+				if err := os.Remove(filepath.Join(base, "blobs", "sha-model.safetensors")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if snapshotComplete(id) {
+				t.Fatal("incomplete weights reported ready")
+			}
+		})
+	}
+}
+
+func TestDeleteProtectsServerDefault(t *testing.T) {
+	withPlist(t, testPlist)
+	h := newHub(t)
+	id := serverDefaultModel()
+	base := h.repo(id, map[string]string{"config.json": "{}", "model.safetensors": "weight"})
+	if err := deleteModel(id); err == nil || !fileExists(base) {
+		t.Fatal("the engine must preserve the server default")
+	}
+}
+
+func TestResumeIgnoresOnlySupersededPartials(t *testing.T) {
+	h := newHub(t)
+	const id = "org/resumed"
+	base := h.repo(id, map[string]string{"config.json": "{}", "model.safetensors": "1234"})
+	blobs := filepath.Join(base, "blobs")
+	// A cancelled Xet transfer leaves <hash>.<nonce>.incomplete even after
+	// the next hf download has linked the finished blob into the repo.
+	h.write(filepath.Join(blobs, "sha-model.safetensors.cdb5aee9.incomplete"), "")
+	h.write(filepath.Join(blobs, "sha-model.safetensors.incomplete"), "12")
+	if got := localModel(id); got.Partial || got.Size != 6 {
+		t.Errorf("resumed model = %+v, want complete and 6 bytes", got)
+	}
+	h.write(filepath.Join(blobs, "other.12345678.incomplete"), "abc")
+	if got := localModel(id); !got.Partial || got.Size != 9 {
+		t.Errorf("unrelated partial = %+v, want partial and 9 bytes", got)
+	}
+}
+
+func TestDeleteProtectsDefaultCacheAliases(t *testing.T) {
+	withPlist(t, testPlist)
+	h := newHub(t)
+	id := serverDefaultModel()
+	base := h.repo(id, map[string]string{"config.json": "{}", "model.safetensors": "weight"})
+	alias := strings.ReplaceAll(id, "/", "--")
+	if err := deleteModel(alias); err == nil || !fileExists(base) {
+		t.Fatal("an alias must not bypass default protection")
 	}
 }

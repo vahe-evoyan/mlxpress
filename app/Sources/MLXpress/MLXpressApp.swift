@@ -34,17 +34,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let out = ProcessInfo.processInfo.environment["MLXPRESS_SNAPSHOT"] {
             DispatchQueue.main.asyncAfter(deadline: .now() + 9) {
                 guard let w = NSApp.windows.first(where: { $0.isVisible && $0.frame.width > 500 }),
-                      let view = w.contentView?.superview ?? w.contentView,
-                      let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+                    let view = w.contentView?.superview ?? w.contentView,
+                    let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)
+                else { return }
                 view.cacheDisplay(in: view.bounds, to: rep)
                 try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out))
                 // also dump table/outline row counts (sidebars don't always render in snapshots)
                 var lines: [String] = []
                 func walk(_ v: NSView, _ depth: Int) {
                     if let t = v as? NSTableView {
-                        lines.append("\(type(of: t)) rows=\(t.numberOfRows) frame=\(t.frame) hidden=\(t.isHiddenOrHasHiddenAncestor)")
+                        lines.append(
+                            "\(type(of: t)) rows=\(t.numberOfRows) frame=\(t.frame) hidden=\(t.isHiddenOrHasHiddenAncestor)"
+                        )
                     }
-                    v.subviews.forEach { walk($0, depth + 1) }
+                    for subview in v.subviews { walk(subview, depth + 1) }
                 }
                 walk(view, 0)
                 try? lines.joined(separator: "\n").write(toFile: out + ".txt", atomically: true, encoding: .utf8)

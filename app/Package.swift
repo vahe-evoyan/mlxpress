@@ -5,7 +5,8 @@ let package = Package(
     name: "MLXpress",
     platforms: [.macOS("26.0")],
     targets: [
-        .executableTarget(name: "MLXpress", path: "Sources/MLXpress")
+        .executableTarget(name: "MLXpress", path: "Sources/MLXpress"),
+        .testTarget(name: "MLXpressTests", dependencies: ["MLXpress"]),
     ],
     swiftLanguageModes: [.v5]
 )
