@@ -254,3 +254,21 @@ func TestDeleteProtectsServerDefault(t *testing.T) {
 		t.Fatal("the engine must preserve the server default")
 	}
 }
+
+func TestResumeIgnoresOnlySupersededPartials(t *testing.T) {
+	h := newHub(t)
+	const id = "org/resumed"
+	base := h.repo(id, map[string]string{"config.json": "{}", "model.safetensors": "1234"})
+	blobs := filepath.Join(base, "blobs")
+	// A cancelled Xet transfer leaves <hash>.<nonce>.incomplete even after
+	// the next hf download has linked the finished blob into the repo.
+	h.write(filepath.Join(blobs, "sha-model.safetensors.cdb5aee9.incomplete"), "")
+	h.write(filepath.Join(blobs, "sha-model.safetensors.incomplete"), "12")
+	if got := localModel(id); got.Partial || got.Size != 6 {
+		t.Errorf("resumed model = %+v, want complete and 6 bytes", got)
+	}
+	h.write(filepath.Join(blobs, "other.12345678.incomplete"), "abc")
+	if got := localModel(id); !got.Partial || got.Size != 9 {
+		t.Errorf("unrelated partial = %+v, want partial and 9 bytes", got)
+	}
+}

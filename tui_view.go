@@ -246,10 +246,10 @@ func (m model) viewDetail() string {
 	if total > 0 && m.ram > 0 {
 		ratio := float64(total) / float64(m.ram)
 		msg := fmt.Sprintf("weights ≈ %s of %s RAM (%.0f%%)", fmtBytes(total), fmtBytes(m.ram), 100*ratio)
-		switch {
-		case ratio > 0.85:
+		switch fitFor(total, m.ram) {
+		case "no":
 			row("Memory", sErr.Render(msg+" — will not fit"))
-		case ratio > 0.6:
+		case "tight":
 			row("Memory", sWarn.Render(msg+" — tight; only one model loaded at a time, keep context modest"))
 		default:
 			row("Memory", sOK.Render(msg))

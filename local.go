@@ -42,18 +42,25 @@ type LocalModel struct {
 }
 
 func blobStats(id string) (size int64, partial bool) {
-	entries, err := os.ReadDir(filepath.Join(repoDir(id), "blobs"))
+	dir := filepath.Join(repoDir(id), "blobs")
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return 0, false
 	}
 	for _, e := range entries {
 		// newer hf versions store blobs in a shared, content-addressed
 		// hub/blobs/ and symlink them from the repo: Stat follows links
-		info, err := os.Stat(filepath.Join(repoDir(id), "blobs", e.Name()))
+		info, err := os.Stat(filepath.Join(dir, e.Name()))
 		if err != nil || !info.Mode().IsRegular() {
 			continue
 		}
-		if strings.HasSuffix(e.Name(), ".incomplete") {
+		if stem, incomplete := strings.CutSuffix(e.Name(), ".incomplete"); incomplete {
+			// Xet can leave <hash>.<nonce>.incomplete after a successful
+			// resume. Count only the final blob if it now resolves.
+			hash := strings.TrimSuffix(stem, filepath.Ext(stem))
+			if regularFile(filepath.Join(dir, stem)) || (hash != stem && regularFile(filepath.Join(dir, hash))) {
+				continue
+			}
 			partial = true
 		}
 		size += info.Size()

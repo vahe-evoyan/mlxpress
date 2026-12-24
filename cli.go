@@ -95,19 +95,6 @@ type infoJSON struct {
 	URL           string `json:"url"`
 }
 
-func fitFor(size, ram int64) string {
-	if size <= 0 || ram <= 0 {
-		return "unknown"
-	}
-	switch r := float64(size) / float64(ram); {
-	case r > 0.85:
-		return "no"
-	case r > 0.6:
-		return "tight"
-	}
-	return "ok"
-}
-
 func cliInfo(id string) {
 	d, err := modelDetail(id)
 	if err != nil && !jsonOut {

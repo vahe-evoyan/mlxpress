@@ -61,3 +61,45 @@ func TestXetBytesForCurrentProcess(t *testing.T) {
 		t.Fatalf("received %d bytes, want 200", got)
 	}
 }
+
+func TestDownloadProgressAndCompletion(t *testing.T) {
+	fakeHF(t, `test "$1" = download && test "$2" = org/model && test "$HF_HUB_OFFLINE" = 0`)
+	h := fakeHub{t, hubDir()}
+	h.repo("org/model", map[string]string{"model.safetensors": "123456"})
+	d, err := startDownload("org/model", 5, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Wait(); err != nil {
+		t.Fatal(err)
+	}
+	done, speed := d.Progress()
+	if d.StartBytes != 6 || done != 5 || speed != 0 || d.Attempt() != 1 {
+		t.Fatalf("resume = %d, progress = %d, speed = %f, attempts = %d", d.StartBytes, done, speed, d.Attempt())
+	}
+}
+
+func TestCancelActiveDownload(t *testing.T) {
+	fakeHF(t, "exec sleep 30")
+	d, err := startDownload("org/model", 10, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Cancel()
+	d.Cancel()
+	if err := d.Wait(); !errors.Is(err, errCancelled) {
+		t.Fatalf("after cancellation got %v", err)
+	}
+}
+
+func TestDownloadOutputTail(t *testing.T) {
+	var out tailBuf
+	_, _ = out.Write([]byte(strings.Repeat("x", 9000) + "\rprogress\r  network error  \n\n"))
+	if len(out.b) > 8192 || out.LastLine() != "network error" {
+		t.Fatalf("buffer has %d bytes, last line %q", len(out.b), out.LastLine())
+	}
+	out.Reset()
+	if out.LastLine() != "" {
+		t.Fatal("stale output left after retry")
+	}
+}
