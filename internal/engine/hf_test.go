@@ -1,7 +1,9 @@
-package main
+package engine
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -20,8 +22,8 @@ func TestIsGated(t *testing.T) {
 		{1.0, false},
 	}
 	for _, c := range cases {
-		if got := isGated(c.in); got != c.want {
-			t.Errorf("isGated(%#v) = %v, want %v", c.in, got, c.want)
+		if got := IsGated(c.in); got != c.want {
+			t.Errorf("IsGated(%#v) = %v, want %v", c.in, got, c.want)
 		}
 	}
 }
@@ -66,9 +68,24 @@ func TestArchFromConfig(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := archFromConfig(cfg(t, c.cfg)); got != c.want {
+			if got := ArchFromConfig(cfg(t, c.cfg)); got != c.want {
 				t.Errorf("got %+v, want %+v", got, c.want)
 			}
 		})
+	}
+}
+
+func TestTokenPrecedence(t *testing.T) {
+	t.Setenv("HF_HOME", t.TempDir())
+	t.Setenv("HF_TOKEN", "fixture")
+	if err := os.WriteFile(filepath.Join(hfHome(), "token"), []byte(" file-token\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if hfToken() != "fixture" {
+		t.Fatal("environment token must take precedence")
+	}
+	t.Setenv("HF_TOKEN", "")
+	if hfToken() != "file-token" {
+		t.Fatal("missing trimmed file token")
 	}
 }

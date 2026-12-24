@@ -1,4 +1,4 @@
-package main
+package engine
 
 import (
 	"bytes"
@@ -21,7 +21,7 @@ func plistPath() string {
 
 var modelArgRe = regexp.MustCompile(`<string>--model</string>\s*<string>([^<]+)</string>`)
 
-func serverDefaultModel() string { return plistArg("--model") }
+func ServerDefaultModel() string { return plistArg("--model") }
 
 func launchdTarget() string { return fmt.Sprintf("gui/%d", os.Getuid()) }
 
@@ -50,7 +50,7 @@ func plistKey(key string) string {
 	return ""
 }
 
-func serverURL() string {
+func ServerURL() string {
 	host, port := plistArg("--host"), plistArg("--port")
 	if host == "" || host == "0.0.0.0" {
 		host = "127.0.0.1"
@@ -63,7 +63,7 @@ func serverURL() string {
 
 func serverUp() bool {
 	c := &http.Client{Timeout: 2 * time.Second}
-	resp, err := c.Get(serverURL() + "/v1/models")
+	resp, err := c.Get(ServerURL() + "/v1/models")
 	if err != nil {
 		return false
 	}
@@ -94,7 +94,7 @@ func bootstrap() error {
 	return err
 }
 
-func serverStart() error {
+func ServerStart() error {
 	if !fileExists(plistPath()) {
 		return fmt.Errorf("no launchd agent at %s", plistPath())
 	}
@@ -104,26 +104,26 @@ func serverStart() error {
 	return bootstrap()
 }
 
-func serverStop() error {
+func ServerStop() error {
 	if !launchdLoaded() {
 		return nil
 	}
 	return launchctl("bootout", launchdTarget()+"/"+launchdLabel)
 }
 
-// serverRestart reloads the plist (so argument changes apply) and starts it.
-func serverRestart() error {
+// ServerRestart reloads the plist (so argument changes apply) and starts it.
+func ServerRestart() error {
 	if launchdLoaded() {
-		if err := serverStop(); err != nil {
+		if err := ServerStop(); err != nil {
 			return err
 		}
 	}
 	return bootstrap()
 }
 
-// setDefaultModel rewrites --model in the launchd plist and restarts.
-func setDefaultModel(id string) error {
-	lm, ok := isLocal(id)
+// SetDefaultModel rewrites --model in the launchd plist and restarts.
+func SetDefaultModel(id string) error {
+	lm, ok := IsLocal(id)
 	if !ok || lm.Partial {
 		return fmt.Errorf("%s is not fully downloaded", id)
 	}
@@ -132,7 +132,7 @@ func setDefaultModel(id string) error {
 		return err
 	}
 	if created {
-		return serverRestart()
+		return ServerRestart()
 	}
 	p := plistPath()
 	b, err := os.ReadFile(p)
@@ -148,7 +148,7 @@ func setDefaultModel(id string) error {
 	if err := os.WriteFile(p, nb, 0o644); err != nil {
 		return err
 	}
-	return serverRestart()
+	return ServerRestart()
 }
 
 // ensurePlist writes the launchd agent for mlx_lm.server on a Mac that has none
@@ -255,7 +255,7 @@ type chatResp struct {
 func chat(body map[string]any) (*chatResp, error) {
 	raw, _ := json.Marshal(body)
 	c := &http.Client{Timeout: 10 * time.Minute} // first request loads the model
-	resp, err := c.Post(serverURL()+"/v1/chat/completions", "application/json", bytes.NewReader(raw))
+	resp, err := c.Post(ServerURL()+"/v1/chat/completions", "application/json", bytes.NewReader(raw))
 	if err != nil {
 		return nil, err
 	}
@@ -275,8 +275,8 @@ func chat(body map[string]any) (*chatResp, error) {
 
 var leakMarkers = []string{"<|", "to=self", "<think>", "</think>"}
 
-// testModel sends a plain chat and a tool call through the server.
-func testModel(id string) (res TestResult) {
+// TestModel sends a plain chat and a tool call through the server.
+func TestModel(id string) (res TestResult) {
 	res = TestResult{ID: id}
 	start := time.Now()
 	defer func() { res.Seconds = time.Since(start).Seconds() }()

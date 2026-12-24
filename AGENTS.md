@@ -2,7 +2,7 @@
 
 MLXpress runs local LLMs on Apple silicon. It downloads MLX models from Hugging Face, serves them with `mlx_lm.server` under launchd, and registers them in OpenCode. It ships as two pieces:
 
-- **Engine**: a Go CLI and TUI (`mlxpress`, repo root, `package main`). It holds all the logic and speaks JSON with `--json`.
+- **Engine**: a Go CLI and TUI (`mlxpress`, built from the repo root). It holds all the logic and speaks JSON with `--json`.
 - **App**: a SwiftUI menu bar app (`app/`, macOS 26+). It is a thin UI that shells out to the engine bundled as `Contents/MacOS/mlxpress-cli`.
 
 Words like *library*, *pull*, *register* and *server default* have exact meanings here: see [GLOSSARY.md](GLOSSARY.md).
@@ -10,23 +10,28 @@ Words like *library*, *pull*, *register* and *server default* have exact meaning
 ## Layout
 
 ```text
-main.go        CLI dispatch, version and shared output helpers
-cli.go         CLI commands and JSON responses
-cli_pull.go    pull lifecycle, signals and streamed JSON events
-format.go      shared engine formatting helpers
-tui.go         Bubble Tea state updates and commands
-tui_view.go    search, local and detail rendering
-hf.go          Hugging Face API: search, repo detail, config.json -> ArchInfo
-download.go    `hf download` subprocess, progress, cancel/resume
-local.go       HF cache scan, completeness and deletion
-support.go     mlx-lm support, tool paths and memory fit
-setup.go       first-run setup: find uv, install mlx-lm as a uv tool, Metal check
-opencode.go    OpenCode provider registration in opencode.json
-server.go      launchd agent control, plist readers, chat smoke test
-app/           SwiftPM menu bar app (Sources/MLXpress/*.swift, Assets.xcassets)
-site/          landing page (GitHub Pages, deployed by pages.yml from main)
-scripts/       verify.sh, build-app.sh, notarize.sh, mutation.sh, check-agent-config.sh
-.claude/skills project skills (see below)
+main.go             entry point and version used by the app build and release scripts
+internal/cli/       argument parsing, JSON output, formatting and Bubble Tea UI
+  run.go            dispatch and output helpers
+  commands.go       command handlers
+  pull.go           pull lifecycle, signals and streamed JSON events
+  format.go         text and number formatting
+  tui.go            Bubble Tea state updates and commands
+  tui_view.go       search, local and detail rendering
+internal/engine/    model and server operations shared by the CLI and TUI
+  hf.go             Hugging Face API and model configuration
+  download.go       hf subprocess, progress, cancellation and resume
+  local.go          cache scan, completeness and deletion
+  support.go        mlx-lm support, tool paths and memory fit
+  setup.go          uv discovery, mlx-lm installation and Metal check
+  opencode.go       OpenCode provider registration
+  server.go         launchd control, plist readers and chat smoke test
+  status.go         runtime and installation status
+internal/testenv/   isolated test fixtures shared by both packages
+app/                SwiftPM menu bar app
+site/               GitHub Pages landing page
+scripts/            verification, app builds, notarization and mutation testing
+.claude/skills/     project skills (see below)
 ```
 
 ## Commands

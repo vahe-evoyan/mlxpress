@@ -1,6 +1,10 @@
-package main
+package cli
 
-import "testing"
+import (
+	"testing"
+
+	"mlxpress/internal/engine"
+)
 
 func TestFmtBytes(t *testing.T) {
 	cases := map[int64]string{
@@ -91,31 +95,11 @@ func TestSmallFormatters(t *testing.T) {
 	if got := ctxStr(0); got != "-" {
 		t.Errorf("ctxStr(0) = %q", got)
 	}
-	if got := ctxStr(maxContext); got != "131072" {
+	if got := ctxStr(engine.MaxContext); got != "131072" {
 		t.Errorf("ctxStr(max) = %q", got)
 	}
-	if got := ctxStr(maxContext + 1); got != "131073 (OpenCode limit capped at 131072)" {
+	if got := ctxStr(engine.MaxContext + 1); got != "131073 (OpenCode limit capped at 131072)" {
 		t.Errorf("ctxStr(max+1) = %q", got)
-	}
-}
-
-func TestFitFor(t *testing.T) {
-	const ram = 100
-	cases := []struct {
-		size, ram int64
-		want      string
-	}{
-		{0, ram, "unknown"},
-		{10, 0, "unknown"},
-		{60, ram, "ok"}, // exactly 0.6 is still ok
-		{61, ram, "tight"},
-		{85, ram, "tight"}, // exactly 0.85 is still tight
-		{86, ram, "no"},
-	}
-	for _, c := range cases {
-		if got := fitFor(c.size, c.ram); got != c.want {
-			t.Errorf("fitFor(%d, %d) = %q, want %q", c.size, c.ram, got, c.want)
-		}
 	}
 }
 
@@ -153,28 +137,5 @@ func TestWindow(t *testing.T) {
 		if s != c.start || e != c.end {
 			t.Errorf("window(%d, %d, %d) = (%d, %d), want (%d, %d)", c.cursor, c.n, c.height, s, e, c.start, c.end)
 		}
-	}
-}
-
-func TestTailBuf(t *testing.T) {
-	var b tailBuf
-	if got := b.LastLine(); got != "" {
-		t.Errorf("empty LastLine = %q", got)
-	}
-	_, _ = b.Write([]byte("first\n 10%|█ \r 55%|█████ \r\n\n"))
-	if got := b.LastLine(); got != "55%|█████" {
-		t.Errorf("LastLine = %q", got)
-	}
-	big := make([]byte, 10_000)
-	for i := range big {
-		big[i] = 'x'
-	}
-	_, _ = b.Write(big)
-	if len(b.b) != 8192 {
-		t.Errorf("buffer kept %d bytes, want 8192", len(b.b))
-	}
-	b.Reset()
-	if got := b.LastLine(); got != "" {
-		t.Errorf("LastLine after Reset = %q", got)
 	}
 }

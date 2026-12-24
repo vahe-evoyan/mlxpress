@@ -1,8 +1,10 @@
-package main
+package cli
 
 import (
 	"fmt"
 	"time"
+
+	"mlxpress/internal/engine"
 )
 
 func fmtBytes(n int64) string {
@@ -70,8 +72,8 @@ func ctxStr(c int) string {
 	if c == 0 {
 		return "-"
 	}
-	if c > maxContext {
-		return fmt.Sprintf("%d (OpenCode limit capped at %d)", c, maxContext)
+	if c > engine.MaxContext {
+		return fmt.Sprintf("%d (OpenCode limit capped at %d)", c, engine.MaxContext)
 	}
 	return fmt.Sprint(c)
 }

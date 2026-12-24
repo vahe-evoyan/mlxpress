@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"fmt"
@@ -10,6 +10,8 @@ import (
 	"github.com/charmbracelet/bubbles/spinner"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
+
+	"mlxpress/internal/engine"
 )
 
 type screen int
@@ -25,9 +27,9 @@ type detailState struct {
 	from    screen
 	loading bool
 	err     error
-	info    *HFDetail
-	arch    ArchInfo
-	support *Support
+	info    *engine.HFDetail
+	arch    engine.ArchInfo
+	support *engine.Support
 }
 
 type confirmState struct {
@@ -41,20 +43,20 @@ type model struct {
 
 	input     textinput.Model
 	mlxOnly   bool
-	results   []HFModel
+	results   []engine.HFModel
 	cursor    int
 	searching bool
 	searchErr error
 
-	local      []LocalModel
+	local      []engine.LocalModel
 	lcursor    int
 	registered map[string]bool
 	serverDef  string
 
 	det     *detailState
-	support map[string]Support
+	support map[string]engine.Support
 
-	dl      *Download
+	dl      *engine.Download
 	dlBytes int64
 	dlSpeed float64
 
@@ -70,27 +72,27 @@ type model struct {
 // --- messages ---
 
 type searchMsg struct {
-	res []HFModel
+	res []engine.HFModel
 	err error
 }
 type detailMsg struct {
 	id   string
-	info *HFDetail
-	arch ArchInfo
+	info *engine.HFDetail
+	arch engine.ArchInfo
 	err  error
 }
 type supportMsg struct {
 	modelType string
-	s         Support
+	s         engine.Support
 }
 type localMsg struct {
-	models []LocalModel
+	models []engine.LocalModel
 	reg    map[string]bool
 	def    string
 	err    error
 }
 type tickMsg struct {
-	d     *Download
+	d     *engine.Download
 	done  int64
 	speed float64
 }
@@ -117,10 +119,10 @@ func newModel() model {
 		mlxOnly:    true,
 		searching:  true,
 		registered: map[string]bool{},
-		support:    map[string]Support{},
+		support:    map[string]engine.Support{},
 		spin:       sp,
 		bar:        progress.New(progress.WithDefaultGradient(), progress.WithoutPercentage(), progress.WithWidth(40)),
-		ram:        totalRAM(),
+		ram:        engine.TotalRAM(),
 	}
 }
 
@@ -132,46 +134,46 @@ func (m model) Init() tea.Cmd {
 
 func doSearch(q string, mlx bool) tea.Cmd {
 	return func() tea.Msg {
-		r, err := searchModels(q, mlx)
+		r, err := engine.SearchModels(q, mlx)
 		return searchMsg{r, err}
 	}
 }
 
 func loadDetail(id string) tea.Cmd {
 	return func() tea.Msg {
-		d, err := modelDetail(id)
-		var a ArchInfo
+		d, err := engine.ModelDetail(id)
+		var a engine.ArchInfo
 		if err == nil {
-			if c, e := remoteConfig(id); e == nil {
-				a = archFromConfig(c)
+			if c, e := engine.RemoteConfig(id); e == nil {
+				a = engine.ArchFromConfig(c)
 			}
 		}
 		if a.ModelType == "" { // fall back to local copy (offline / gated)
-			a = archFromConfig(localConfig(id))
+			a = engine.ArchFromConfig(engine.LocalConfig(id))
 		}
 		return detailMsg{id, d, a, err}
 	}
 }
 
 func loadSupport(mt string) tea.Cmd {
-	return func() tea.Msg { return supportMsg{mt, checkSupport(mt)} }
+	return func() tea.Msg { return supportMsg{mt, engine.CheckSupport(mt)} }
 }
 
 func loadLocal() tea.Cmd {
 	return func() tea.Msg {
-		ms, err := scanLocal()
-		return localMsg{ms, ocRegistered(), serverDefaultModel(), err}
+		ms, err := engine.ScanLocal()
+		return localMsg{ms, engine.Registered(), engine.ServerDefaultModel(), err}
 	}
 }
 
-func tick(d *Download) tea.Cmd {
+func tick(d *engine.Download) tea.Cmd {
 	return tea.Tick(time.Second, func(time.Time) tea.Msg {
 		done, speed := d.Progress() // runs off the UI goroutine
 		return tickMsg{d, done, speed}
 	})
 }
 
-func waitDl(d *Download) tea.Cmd {
+func waitDl(d *engine.Download) tea.Cmd {
 	return func() tea.Msg {
 		err := d.Wait()
 		return dlDoneMsg{d.ID, err, d.IsCancelled()}
@@ -238,7 +240,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case msg.err != nil:
 			m.status, m.statusErr = msg.err.Error(), true
 		default:
-			text, err := registerLocal(msg.id)
+			text, err := engine.RegisterLocal(msg.id)
 			if err != nil {
 				m.status, m.statusErr = "Downloaded, but OpenCode registration failed: "+err.Error(), true
 			} else {
@@ -387,7 +389,7 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		case "a":
 			return m, tea.Sequence(addCmd(d.id), loadLocal())
 		case "o":
-			_ = exec.Command("open", hfBase+"/"+d.id).Start()
+			_ = exec.Command("open", engine.HFBase+"/"+d.id).Start()
 		}
 	}
 	return m, nil
@@ -395,7 +397,7 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 func addCmd(id string) tea.Cmd {
 	return func() tea.Msg {
-		text, err := registerLocal(id)
+		text, err := engine.RegisterLocal(id)
 		if err != nil {
 			return statusMsg{err.Error(), true}
 		}
@@ -405,7 +407,7 @@ func addCmd(id string) tea.Cmd {
 
 func removeCmd(id string) tea.Cmd {
 	return func() tea.Msg {
-		ok, err := ocRemove(id)
+		ok, err := engine.Unregister(id)
 		switch {
 		case err != nil:
 			return statusMsg{err.Error(), true}
@@ -416,21 +418,21 @@ func removeCmd(id string) tea.Cmd {
 	}
 }
 
-func (m model) confirmDelete(lm LocalModel) (tea.Model, tea.Cmd) {
+func (m model) confirmDelete(lm engine.LocalModel) (tea.Model, tea.Cmd) {
 	if m.dl != nil && m.dl.ID == lm.ID {
 		return m, setStatus("Stop the download first (c)", true)
 	}
 	prompt := fmt.Sprintf("Delete %s (%s) from disk and OpenCode?", lm.ID, fmtBytes(lm.Size))
-	if isServerDefault(lm.ID) {
+	if engine.IsServerDefault(lm.ID) {
 		return m, setStatus("Set another server default before deleting "+lm.ID, true)
 	}
 	id := lm.ID
 	m.confirm = &confirmState{prompt: prompt, yes: func() tea.Cmd {
 		return tea.Sequence(func() tea.Msg {
-			if err := deleteModel(id); err != nil {
+			if err := engine.DeleteModel(id); err != nil {
 				return statusMsg{err.Error(), true}
 			}
-			_, _ = ocRemove(id)
+			_, _ = engine.Unregister(id)
 			return statusMsg{"Deleted " + id, false}
 		}, loadLocal())
 	}}
@@ -447,14 +449,14 @@ func (m model) beginDownload(id string, total int64) (tea.Model, tea.Cmd) {
 	if m.dl != nil {
 		return m, setStatus("Already downloading "+m.dl.ID+" — one at a time", true)
 	}
-	if lm, ok := isLocal(id); ok && !lm.Partial && lm.Size >= total {
+	if lm, ok := engine.IsLocal(id); ok && !lm.Partial && lm.Size >= total {
 		return m, setStatus(id+" is already downloaded (press a to add it to OpenCode)", false)
 	}
-	have, _ := blobStats(id)
-	if free := freeDisk(); free >= 0 && total-have > free {
+	have, _ := engine.BlobStats(id)
+	if free := engine.FreeDisk(); free >= 0 && total-have > free {
 		return m, setStatus(fmt.Sprintf("Not enough disk: need %s, %s free", fmtBytes(total-have), fmtBytes(free)), true)
 	}
-	d, err := startDownload(id, total, nil)
+	d, err := engine.StartDownload(id, total, nil)
 	if err != nil {
 		return m, setStatus(err.Error(), true)
 	}

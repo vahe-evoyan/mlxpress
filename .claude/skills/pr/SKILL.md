@@ -57,10 +57,10 @@ pull(repo)
 ```text
 LibraryView.delete (app/Sources/MLXpress/LibraryView.swift)
   Engine.run(["delete", id])        # spawns mlxpress-cli --json
-    deleteModel                     # local.go
+    engine.DeleteModel              # internal/engine/local.go
       blobTargets
       os.RemoveAll(repoDir)
-    ocRemove                        # opencode.go
+    engine.Unregister               # internal/engine/opencode.go
 ```
 
 - Show UI structure as a view tree, including state and module boundaries that matter:
@@ -77,8 +77,9 @@ LibraryView.delete (app/Sources/MLXpress/LibraryView.swift)
 
 ```text
 .
-├── local.go        # HF cache: scan, completeness, delete
-├── opencode.go     # opencode.json registration
+├── internal/engine/
+│   ├── local.go      # HF cache scan, completeness and deletion
+│   └── opencode.go   # opencode.json registration
 └── app/Sources/MLXpress/
     └── Engine.swift  # runs the bundled CLI with --json
 ```
@@ -101,10 +102,10 @@ sequenceDiagram
 - Use `diff` when the point is what changes and the surrounding shape already exists. Match the diff shape to the topic:
 
 ```diff
- deleteModel
+ engine.DeleteModel
    blobTargets(id)                 # resolved symlink targets
--  shared := hubDir()/blobs/
-+  shared := EvalSymlinks(hubDir()/blobs)/
+-  shared := HubDir()/blobs/
++  shared := EvalSymlinks(HubDir()/blobs)/
    remove targets under shared not used by other repos
 ```
 

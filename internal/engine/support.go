@@ -1,4 +1,4 @@
-package main
+package engine
 
 import (
 	"os"
@@ -51,7 +51,7 @@ type Support struct {
 	Msg     string
 }
 
-func checkSupport(modelType string) Support {
+func CheckSupport(modelType string) Support {
 	if modelType == "" {
 		return Support{Msg: "architecture unknown (no config.json)"}
 	}
@@ -72,7 +72,7 @@ func checkSupport(modelType string) Support {
 	return s
 }
 
-func fitFor(size, ram int64) string {
+func FitFor(size, ram int64) string {
 	if size <= 0 || ram <= 0 {
 		return "unknown"
 	}

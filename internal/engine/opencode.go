@@ -1,4 +1,4 @@
-package main
+package engine
 
 import (
 	"encoding/json"
@@ -15,7 +15,7 @@ import (
 const (
 	ocProvider = "mlx"
 	ocBaseURL  = "http://127.0.0.1:8090/v1"
-	maxContext = 131072 // cap: KV cache for 1M tokens will not fit in RAM
+	MaxContext = 131072 // cap: KV cache for 1M tokens will not fit in RAM
 	outputCap  = 16384
 )
 
@@ -72,8 +72,8 @@ func ocWrite(b []byte) error {
 
 func ocModelsPath() string { return "provider." + ocProvider + ".models" }
 
-// ocRegistered returns the set of model ids configured under the mlx provider.
-func ocRegistered() map[string]bool {
+// Registered returns the set of model ids configured under the mlx provider.
+func Registered() map[string]bool {
 	out := map[string]bool{}
 	b, err := ocRead()
 	if err != nil {
@@ -133,8 +133,8 @@ func ocAdd(id string, m ocModel) (bool, error) {
 	return true, ocWrite(b)
 }
 
-// ocRemove unregisters a model; returns false if it was not present.
-func ocRemove(id string) (bool, error) {
+// Unregister unregisters a model; returns false if it was not present.
+func Unregister(id string) (bool, error) {
 	b, err := ocRead()
 	if err != nil {
 		return false, err
@@ -149,19 +149,19 @@ func ocRemove(id string) (bool, error) {
 	return true, ocWrite(b)
 }
 
-// registerLocal adds a downloaded model to OpenCode using its local config.
-func registerLocal(id string) (string, error) {
-	lm, ok := isLocal(id)
+// RegisterLocal adds a downloaded model to OpenCode using its local config.
+func RegisterLocal(id string) (string, error) {
+	lm, ok := IsLocal(id)
 	if !ok || lm.Partial {
 		return "", fmt.Errorf("%s is not fully downloaded", id)
 	}
-	arch := archFromConfig(localConfig(id))
+	arch := ArchFromConfig(LocalConfig(id))
 	ctx := arch.Context
 	if ctx <= 0 {
 		ctx = 32768
 	}
-	if ctx > maxContext {
-		ctx = maxContext
+	if ctx > MaxContext {
+		ctx = MaxContext
 	}
 	short := id[strings.LastIndex(id, "/")+1:]
 	added, err := ocAdd(id, ocModel{
@@ -177,7 +177,7 @@ func registerLocal(id string) (string, error) {
 	if !added {
 		msg = id + " is already in OpenCode"
 	}
-	if s := checkSupport(arch.ModelType); s.Known && !s.OK {
+	if s := CheckSupport(arch.ModelType); s.Known && !s.OK {
 		msg += " ⚠ " + s.Msg
 	}
 	return msg, nil

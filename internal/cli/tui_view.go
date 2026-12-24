@@ -1,10 +1,12 @@
-package main
+package cli
 
 import (
 	"fmt"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+
+	"mlxpress/internal/engine"
 )
 
 var (
@@ -68,7 +70,7 @@ func (m model) View() string {
 	}
 	onSearch := m.scr == scrSearch || (m.scr == scrDetail && m.det != nil && m.det.from == scrSearch)
 	b.WriteString(sTitle.Render("mlxpress") + "  " + tab("1 Search HF", onSearch) + "  " + tab("2 Local models", !onSearch))
-	b.WriteString(sDim.Render(fmt.Sprintf("   disk free %s · RAM %s", fmtBytes(freeDisk()), fmtBytes(m.ram))) + "\n\n")
+	b.WriteString(sDim.Render(fmt.Sprintf("   disk free %s · RAM %s", fmtBytes(engine.FreeDisk()), fmtBytes(m.ram))) + "\n\n")
 
 	switch m.scr {
 	case scrSearch:
@@ -154,7 +156,7 @@ func (m model) viewSearch() string {
 	for i := start; i < end; i++ {
 		r := m.results[i]
 		flag := ""
-		if lm, ok := isLocal(r.ID); ok {
+		if lm, ok := engine.IsLocal(r.ID); ok {
 			if lm.Partial {
 				flag = sWarn.Render("partial")
 			} else {
@@ -176,7 +178,7 @@ func (m model) viewSearch() string {
 
 func (m model) viewLocal() string {
 	var b strings.Builder
-	b.WriteString(sDim.Render("Hugging Face cache: "+hubDir()) + "\n\n")
+	b.WriteString(sDim.Render("Hugging Face cache: "+engine.HubDir()) + "\n\n")
 	if len(m.local) == 0 {
 		return b.String() + sDim.Render("no models downloaded yet") + "\n"
 	}
@@ -211,7 +213,7 @@ func (m model) viewLocal() string {
 func (m model) viewDetail() string {
 	d := m.det
 	var b strings.Builder
-	b.WriteString(sBold.Render(d.id) + "\n" + sDim.Render(hfBase+"/"+d.id) + "\n\n")
+	b.WriteString(sBold.Render(d.id) + "\n" + sDim.Render(engine.HFBase+"/"+d.id) + "\n\n")
 	if d.loading {
 		return b.String() + m.spin.View() + " loading…\n"
 	}
@@ -224,7 +226,7 @@ func (m model) viewDetail() string {
 		total = d.info.TotalSize()
 		row("Size", fmt.Sprintf("%s (%d files)", fmtBytes(total), len(d.info.Siblings)))
 		row("Updated", dateOnly(d.info.LastModified))
-		if isGated(d.info.Gated) {
+		if engine.IsGated(d.info.Gated) {
 			row("Gated", sWarn.Render("accept the terms on huggingface.co, then `hf auth login`"))
 		}
 	}
@@ -246,7 +248,7 @@ func (m model) viewDetail() string {
 	if total > 0 && m.ram > 0 {
 		ratio := float64(total) / float64(m.ram)
 		msg := fmt.Sprintf("weights ≈ %s of %s RAM (%.0f%%)", fmtBytes(total), fmtBytes(m.ram), 100*ratio)
-		switch fitFor(total, m.ram) {
+		switch engine.FitFor(total, m.ram) {
 		case "no":
 			row("Memory", sErr.Render(msg+" — will not fit"))
 		case "tight":
@@ -255,7 +257,7 @@ func (m model) viewDetail() string {
 			row("Memory", sOK.Render(msg))
 		}
 	}
-	if lm, ok := isLocal(d.id); ok {
+	if lm, ok := engine.IsLocal(d.id); ok {
 		if lm.Partial {
 			row("Local", sWarn.Render(fmt.Sprintf("partial, %s on disk (d resumes)", fmtBytes(lm.Size))))
 		} else {

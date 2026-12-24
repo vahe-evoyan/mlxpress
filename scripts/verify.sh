@@ -28,7 +28,9 @@ else
 fi
 
 step "go test -race"
-mkdir -p dist && go test -race -count=1 -coverprofile=dist/coverage.out ./... 2>&1 | tail -n 20
+# Count engine paths exercised by CLI tests and exclude shared test fixtures.
+coverpkgs=$(go list ./... | grep -v '/internal/testenv$' | paste -sd, -)
+mkdir -p dist && go test -race -count=1 -coverpkg="$coverpkgs" -coverprofile=dist/coverage.out ./... 2>&1 | tail -n 20
 go tool cover -func=dist/coverage.out | tail -n 1
 
 step "agent config"
