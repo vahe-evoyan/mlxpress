@@ -240,3 +240,30 @@ func TestDeleteProtectsDefaultCacheAliases(t *testing.T) {
 		t.Fatal("an alias must not bypass default protection")
 	}
 }
+
+func TestDefaultProtectionWithMissingCache(t *testing.T) {
+	testenv.WithPlist(t, testenv.Plist)
+	h := testenv.NewHub(t)
+	if !IsServerDefault(testenv.Dotted) {
+		t.Fatal("the configured default must be protected even before its first download")
+	}
+	h.Repo("org/other", map[string]string{"model.safetensors": "123"})
+	if IsServerDefault("org/other") {
+		t.Fatal("unrelated cache mistaken for the missing default")
+	}
+	h.Repo(testenv.Dotted, map[string]string{"config.json": "{}"})
+	if IsServerDefault("org/other") {
+		t.Fatal("unrelated models must remain removable when the default is cached")
+	}
+	if snapshotComplete("org/other") {
+		t.Fatal("weights without config.json should be incomplete")
+	}
+}
+
+func TestBlobStatsIgnoresDirectories(t *testing.T) {
+	h := testenv.NewHub(t)
+	h.Write(filepath.Join(repoDir("org/test"), "blobs", "temp", "chunk"), "ignored")
+	if size, partial := BlobStats("org/test"); size != 0 || partial {
+		t.Fatalf("got %d, partial=%v for a blobs directory containing no files", size, partial)
+	}
+}

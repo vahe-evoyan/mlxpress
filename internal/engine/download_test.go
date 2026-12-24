@@ -3,6 +3,7 @@ package engine
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -122,4 +123,62 @@ func TestXetBytesLive(t *testing.T) {
 		t.Skip("set XET_PID")
 	}
 	t.Logf("xet bytes for %d: %d", pid, xetBytes(pid))
+}
+
+func TestXetBytesIgnoresStaleAndInvalidCounts(t *testing.T) {
+	h := testenv.NewHub(t)
+	t.Setenv("HF_HOME", h.Dir)
+	logs := filepath.Join(h.Dir, "xet", "logs")
+	const prefix = "observed bytes sent so far = "
+	h.Write(filepath.Join(logs, "xet_old_31.log"), prefix+"200\n"+strings.Repeat(".", 65537))
+	h.Write(filepath.Join(logs, "xet_overflow_31.log"), prefix+"99999999999999999999999999999")
+	h.Write(filepath.Join(logs, "xet_empty_31.log"), "resuming")
+	if got := xetBytes(31); got != 0 {
+		t.Fatalf("counted %d bytes from stale or malformed logs", got)
+	}
+	h.Write(filepath.Join(logs, "xet_active_31.log"), strings.Repeat(".", 65537)+prefix+"250")
+	if got := xetBytes(31); got != 250 {
+		t.Fatalf("missed recent progress in a long log: %d", got)
+	}
+}
+
+func TestProgressIncludesInMemoryBytesOnResume(t *testing.T) {
+	h := testenv.NewHub(t)
+	t.Setenv("HF_HOME", h.Dir)
+	h.Write(filepath.Join(h.Dir, "xet", "logs", "xet_run_31.log"), "observed bytes sent so far = 120")
+	h.Repo("org/test", map[string]string{"config.json": "{}"})
+	now := time.Now()
+	d := Download{
+		ID: "org/test", Start: now.Add(-10 * time.Second), StartBytes: 20, base: 20,
+		cmd:     &exec.Cmd{Process: &os.Process{Pid: 31}},
+		samples: []sample{{now.Add(-2 * time.Second), 130}},
+	}
+	done, speed := d.Progress()
+	// A new transfer uses the full time since resume, even with a recent sample.
+	if done != 140 || speed < 10 || speed > 12 {
+		t.Fatalf("got %d bytes at %f B/s, want 140 at about 12 B/s", done, speed)
+	}
+}
+
+func TestProgressUsesRecentSamples(t *testing.T) {
+	h := testenv.NewHub(t)
+	h.Repo("org/test", map[string]string{"file": strings.Repeat("x", 300)})
+	now := time.Now()
+	for _, tc := range []struct {
+		name               string
+		history            []sample
+		minSpeed, maxSpeed float64
+	}{
+		{"discard old readings", []sample{{now.Add(-60 * time.Second), 0}, {now.Add(-20 * time.Second), 100}, {now.Add(-5 * time.Second), 280}}, 9, 10},
+		{"keep only previous reading", []sample{{now.Add(-40 * time.Second), 100}}, 4, 5},
+		{"clock moved backwards", []sample{{now.Add(time.Minute), 100}}, 0, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := Download{ID: "org/test", Start: now.Add(-2 * time.Minute), samples: tc.history}
+			done, speed := d.Progress()
+			if done != 300 || speed < tc.minSpeed || speed > tc.maxSpeed {
+				t.Fatalf("got %d bytes at %f B/s, want 300 at %v to %v B/s", done, speed, tc.minSpeed, tc.maxSpeed)
+			}
+		})
+	}
 }

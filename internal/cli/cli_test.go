@@ -96,7 +96,7 @@ func TestLibraryCommands(t *testing.T) {
 		var rows []listJSON
 		raw := runJSON(t, "list")
 		if err := json.Unmarshal([]byte(raw), &rows); err != nil || len(rows) != 1 ||
-			rows[0].ID != testenv.Dotted || rows[0].InOpenCode != tc.registered || rows[0].Partial {
+			rows[0].ID != testenv.Dotted || rows[0].InOpenCode != tc.registered || rows[0].Partial || rows[0].ServerDefault {
 			t.Fatalf("%s: %s", tc.command, raw)
 		}
 	}
@@ -138,7 +138,7 @@ func TestDiscoveryCommands(t *testing.T) {
 	raw = runJSON(t, "info", "org/chat")
 	var info infoJSON
 	if err := json.Unmarshal([]byte(raw), &info); err != nil || info.Size != 19 ||
-		info.Files != 2 || info.ModelType != "local" || !info.Partial {
+		info.Files != 2 || info.ModelType != "local" || !info.Partial || info.ServerDefault {
 		t.Fatal(raw)
 	}
 }
