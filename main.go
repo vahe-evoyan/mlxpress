@@ -6,7 +6,7 @@ import (
 	"mlxpress/internal/cli"
 )
 
-const version = "0.2.0"
+const version = "1.0.0"
 
 func main() {
 	cli.Run(os.Args[1:], version)

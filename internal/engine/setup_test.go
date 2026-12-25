@@ -229,3 +229,25 @@ func TestEnsurePlistCreatesServerAgent(t *testing.T) {
 		t.Fatalf("existing plist changed: created=%v err=%v", created, err)
 	}
 }
+
+func TestSetupDetectsOpenCodeWithoutExecutable(t *testing.T) {
+	setupEnv(t)
+	testenv.WithOpenCode(t, "{}")
+	if !CheckSetup().OpenCode {
+		t.Fatal("existing config should count even without an opencode binary on PATH")
+	}
+}
+
+func TestRunLoggedReportsFinalDiagnostic(t *testing.T) {
+	ev, emit := collect(t)
+	err := runLogged(emit, "/bin/sh", []string{"-c", "printf 'one\\ntwo\\nthree\\nfour\\nfive\\nsix\\n'; echo '  failed to install  ' >&2; exit 1"})
+	if err == nil || !strings.HasSuffix(err.Error(), ": failed to install") {
+		t.Fatalf("missing failure diagnostic: %v", err)
+	}
+	if len(*ev) != 7 || (*ev)[0].Message != "one" || (*ev)[6].Message != "failed to install" {
+		t.Fatalf("log events = %+v", *ev)
+	}
+	if err := runLogged(emit, "/bin/sh", []string{"-c", "exit 2"}); err == nil || err.Error() != "exit status 2" {
+		t.Fatalf("silent failure = %v", err)
+	}
+}

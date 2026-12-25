@@ -64,11 +64,9 @@ Homebrew quarantines cask downloads, so an unsigned or unnotarized MLXpress woul
 
 ## Current floors
 
-These are the floors at the first run on 2026-12-23, when the run scored efficacy 89% (131 of 147) and coverage 36%:
+The 1.0.0 release candidate scored 89.87% efficacy (337 of 375) and 82.78% mutation coverage (375 of 453) locally. Keep the workflow defaults and local script in sync.
 
 | Metric | Floor |
 |---|---|
-| Test efficacy (killed / covered mutants) | 85% |
-| Mutator coverage (covered / all mutants) | 35% |
-
-Coverage is low by design: the TUI, network, launchd and download code isn't unit tested. That code is covered by `verify-mlxpress`.
+| Test efficacy (killed / covered mutants) | 88% |
+| Mutator coverage (covered / all mutants) | 80% |

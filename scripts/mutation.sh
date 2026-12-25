@@ -10,8 +10,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 GREMLINS_VERSION=${GREMLINS_VERSION:-v0.10.1}
-EFFICACY=${EFFICACY:-85}
-COVERAGE=${COVERAGE:-35}
+EFFICACY=${EFFICACY:-88}
+COVERAGE=${COVERAGE:-80}
 
 if ! command -v gremlins >/dev/null; then
   echo "→ installing gremlins $GREMLINS_VERSION"

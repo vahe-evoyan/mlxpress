@@ -13,11 +13,11 @@ on:
       threshold-efficacy:
         description: "Fail below this test efficacy % (killed / covered)"
         required: false
-        default: "85"
+        default: "88"
       threshold-coverage:
         description: "Fail below this mutator coverage % (covered / all)"
         required: false
-        default: "35"
+        default: "80"
 
 permissions:
   contents: read
