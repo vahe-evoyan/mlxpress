@@ -3,14 +3,56 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MLXpress: local LLMs on your Mac, one click away</title>
-<meta name="description" content="MLXpress is a free, open-source menu bar app for Apple silicon. Find MLX models on Hugging Face, download them, serve them with mlx-lm and use them from OpenCode.">
-<meta property="og:title" content="MLXpress">
-<meta property="og:description" content="Local LLMs on your Mac, one click away. Find, download, serve and use MLX models from the menu bar.">
-<meta property="og:image" content="assets/discover.jpg">
+<title>MLXpress – Run local LLMs on Mac with Apple MLX</title>
+<meta name="description" content="Run local LLMs on Apple silicon with MLXpress, a free Mac menu bar app and CLI. Download MLX models from Hugging Face and use them in OpenCode or via a local API.">
+<meta name="robots" content="max-image-preview:large">
+<link rel="canonical" href="https://vahe-evoyan.github.io/mlxpress/">
+<link rel="alternate" type="text/plain" title="MLXpress plain-text guide" href="https://vahe-evoyan.github.io/mlxpress/llms.txt">
+<link rel="sitemap" type="application/xml" href="https://vahe-evoyan.github.io/mlxpress/sitemap.xml">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MLXpress">
+<meta property="og:url" content="https://vahe-evoyan.github.io/mlxpress/">
+<meta property="og:title" content="MLXpress – Run local LLMs on your Mac">
+<meta property="og:description" content="Find MLX models on Hugging Face and run them from your menu bar. Free and open source for Apple silicon, with OpenCode support and a local API.">
+<meta property="og:image" content="https://vahe-evoyan.github.io/mlxpress/assets/mlxpress-social.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLXpress app icon and the words “MLXpress – Run LLMs on your Mac”">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="MLXpress – Run local LLMs on your Mac">
+<meta name="twitter:description" content="Find MLX models on Hugging Face and run them from your menu bar. Free and open source for Apple silicon, with OpenCode support and a local API.">
+<meta name="twitter:image" content="https://vahe-evoyan.github.io/mlxpress/assets/mlxpress-social.png">
+<meta name="twitter:image:alt" content="MLXpress app icon and the words “MLXpress – Run LLMs on your Mac”">
 <meta name="theme-color" content="#7b3fe4">
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="apple-touch-icon" href="assets/icon.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "MLXpress",
+  "url": "https://vahe-evoyan.github.io/mlxpress/",
+  "description": "Free, open-source Mac menu bar app and CLI for downloading and running local language models with Apple MLX. Supports OpenCode and an OpenAI-compatible local API.",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "macOS 26 or later",
+  "processorRequirements": "Apple silicon",
+  "image": "https://vahe-evoyan.github.io/mlxpress/assets/mlxpress-social.png",
+  "screenshot": "https://vahe-evoyan.github.io/mlxpress/assets/discover.jpg",
+  "author": {
+    "@type": "Person",
+    "name": "Vahe Evoyan",
+    "url": "https://github.com/vahe-evoyan"
+  },
+  "sameAs": "https://github.com/vahe-evoyan/mlxpress",
+  "license": "https://github.com/vahe-evoyan/mlxpress/blob/main/LICENSE",
+  "installUrl": "https://vahe-evoyan.github.io/mlxpress/#how",
+  "downloadUrl": "https://github.com/vahe-evoyan/mlxpress/releases/latest",
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": 0, "priceCurrency": "USD" }
+}
+</script>
 <style>
   :root {
     --bg: #fbfaff;
@@ -60,14 +102,14 @@
   /* hero */
   .hero { position: relative; text-align: center; padding: 56px 0 24px; }
   .hero::before {
-    content: ""; position: absolute; inset: -80px -20% auto; height: 520px; z-index: -1;
+    content: ""; position: absolute; inset: -80px 0 auto; height: 520px; z-index: -1;
     background: radial-gradient(40% 55% at 30% 40%, rgba(123, 63, 228, .22), transparent 70%),
                 radial-gradient(35% 50% at 70% 35%, rgba(240, 122, 58, .18), transparent 70%),
                 radial-gradient(30% 45% at 50% 60%, rgba(217, 70, 143, .16), transparent 70%);
     filter: blur(10px);
   }
   .hero .icon { width: 128px; height: 128px; filter: drop-shadow(0 18px 30px rgba(123, 63, 228, .35)); }
-  h1 { font-size: clamp(40px, 7vw, 72px); line-height: 1.02; letter-spacing: -.035em; margin: 22px 0 14px; font-weight: 800; }
+  h1 { font-size: clamp(38px, 7vw, 72px); line-height: 1.02; letter-spacing: -.015em; margin: 22px 0 14px; font-weight: 800; }
   h1 .g { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .lede { font-size: clamp(18px, 2.4vw, 21px); color: var(--muted); max-width: 640px; margin: 0 auto 30px; }
 
@@ -76,11 +118,11 @@
     background: var(--card); border: 1px solid var(--line); border-radius: 14px;
     padding: 6px 6px 6px 18px; box-shadow: var(--shadow);
   }
-  .install code { font: 15px/1.4 ui-monospace, "SF Mono", Menlo, monospace; white-space: nowrap; overflow-x: auto; }
+  .install code { font: 15px/1.4 ui-monospace, "SF Mono", Menlo, monospace; overflow-wrap: anywhere; text-align: left; }
   .install code .p { color: var(--muted); user-select: none; }
   button.copy {
-    border: 0; cursor: pointer; font: 600 14px/1 inherit; font-family: inherit;
-    color: #fff; background: var(--grad); padding: 10px 14px; border-radius: 10px; margin-left: 10px;
+    border: 0; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; line-height: 1;
+    color: #fff; background: linear-gradient(120deg, #7136ce, #b32970); padding: 10px 14px; border-radius: 10px; margin-left: 10px;
   }
   button.copy:focus-visible { outline: 3px solid rgba(123, 63, 228, .45); outline-offset: 2px; }
   .meta { margin-top: 16px; font-size: 14px; color: var(--muted); }
@@ -133,7 +175,7 @@
   .faq { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 36px; }
   .faq h3 { font-size: 17px; margin: 0 0 6px; }
   .faq p { margin: 0; color: var(--muted); font-size: 15.5px; }
-  .faq code, .card code { white-space: nowrap; font: 14px ui-monospace, "SF Mono", Menlo, monospace; background: var(--code); padding: 1px 6px; border-radius: 6px; }
+  .faq code, .card code, .sub code { overflow-wrap: anywhere; font: 14px ui-monospace, "SF Mono", Menlo, monospace; background: var(--code); padding: 1px 6px; border-radius: 6px; }
 
   footer { padding: 96px 0 48px; color: var(--muted); font-size: 14px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 
@@ -146,31 +188,34 @@
 <body>
 <div class="wrap">
   <nav>
-    <a class="brand" href="#"><img src="assets/icon.png" alt="">MLXpress</a>
+    <a class="brand" href="#install"><img src="assets/icon.png" alt="">MLXpress</a>
     <div class="navlinks">
       <a class="hide-sm" href="#features">Features</a>
       <a class="hide-sm" href="#how">How it works</a>
+      <a class="hide-sm" href="#api">CLI &amp; API</a>
       <a class="hide-sm" href="#faq">FAQ</a>
       <a href="https://github.com/vahe-evoyan/mlxpress">GitHub</a>
     </div>
   </nav>
+</div>
 
-  <header class="hero">
+<main class="wrap">
+  <header class="hero" id="install">
     <img class="icon" src="assets/icon.png" alt="MLXpress app icon">
-    <h1>Local LLMs on your Mac,<br><span class="g">one click away.</span></h1>
-    <p class="lede">MLXpress lives in your menu bar. Find a model on Hugging Face, download it, and it runs on your Mac's GPU with Apple's MLX, ready for OpenCode and any OpenAI-compatible client.</p>
+    <h1>Run local LLMs<br><span class="g">on your Mac</span></h1>
+    <p class="lede">MLXpress is a free menu bar app and CLI for Apple silicon. Download models from Hugging Face, run them with Apple’s MLX, and connect OpenCode or another OpenAI-compatible client.</p>
     <div class="install">
       <code><span class="p">$ </span>brew install --cask vahe-evoyan/tap/mlxpress</code>
       <button class="copy" type="button" data-copy="brew install --cask vahe-evoyan/tap/mlxpress">Copy</button>
     </div>
-    <p class="meta">Free and open source (MIT) · Apple silicon · macOS 26 or later · <a href="https://github.com/vahe-evoyan/mlxpress/releases/latest">Release notes</a></p>
+    <p class="meta">Open source (MIT) · Apple silicon · macOS 26 or later · <a href="https://github.com/vahe-evoyan/mlxpress/releases/latest">Download the latest release</a></p>
     <div class="shot">
       <img src="assets/discover.jpg" width="1600" height="1056" alt="MLXpress Discover pane: searching Hugging Face for SmolLM, with an inspector showing it runs on mlx-lm 0.32.2, fits in memory, and a Download button">
     </div>
   </header>
 
   <section id="features">
-    <h2>Everything between “I saw a model” and “it's answering”.</h2>
+    <h2>Find, download and serve MLX models</h2>
     <p class="sub">No Python environments to manage, no launchd files to write, no JSON to edit by hand.</p>
     <div class="grid">
       <div class="card">
@@ -190,7 +235,7 @@
       </div>
       <div class="card">
         <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div>
-        <h3>A server that's just there</h3>
+        <h3>Local model server</h3>
         <p><code>mlx_lm.server</code> runs in the background on <code>127.0.0.1:8090</code>, starts at login, and switches models from the menu bar.</p>
       </div>
       <div class="card">
@@ -207,8 +252,8 @@
   </section>
 
   <section id="how">
-    <h2>Three steps, about five minutes.</h2>
-    <p class="sub">The first run installs everything MLXpress needs, in your user account, without an administrator password.</p>
+    <h2>How to install MLXpress on macOS</h2>
+    <p class="sub">Start with the <a href="#install">Homebrew command</a> above or follow the <a href="https://github.com/vahe-evoyan/mlxpress/blob/main/docs/walkthrough.md">illustrated walkthrough</a>.</p>
     <div class="steps">
       <div class="step">
         <h3>Install</h3>
@@ -216,11 +261,11 @@
       </div>
       <div class="step">
         <h3>Set up</h3>
-        <p>Open MLXpress and click <b>Set Up</b>. It installs the latest released MLX-LM and checks your GPU.</p>
+        <p>Open MLXpress and click <b>Set Up MLXpress</b>. It installs the latest released MLX-LM and checks your GPU.</p>
       </div>
       <div class="step">
         <h3>Pick a model</h3>
-        <p>Download one from Discover, make it the default, and point OpenCode, or any OpenAI client, at it.</p>
+        <p>Download a model in Discover. In Server, choose it as the default to start serving it locally.</p>
       </div>
     </div>
     <div class="pair" style="margin-top:40px">
@@ -235,39 +280,48 @@
     </div>
   </section>
 
-  <section>
-    <h2>Use it from anywhere.</h2>
-    <p class="sub">The server speaks the OpenAI API, so the models work beyond OpenCode too.</p>
-    <pre><span class="c"># the model MLXpress serves by default</span>
+  <section id="api">
+    <h2>Use the CLI and local OpenAI-compatible API</h2>
+    <p class="sub">Set your client’s base URL to <code>http://127.0.0.1:8090/v1</code>. For scripts and agents, <code>mlxpress status --json</code> reports the endpoint and default model.</p>
+    <pre><span class="c"># Download a small model and start the server</span>
+mlxpress setup
+mlxpress pull mlx-community/Qwen3-0.6B-4bit
+mlxpress set-default mlx-community/Qwen3-0.6B-4bit
+mlxpress status --json
+
+<span class="c"># Once the server is ready, send a local chat request</span>
 curl http://127.0.0.1:8090/v1/chat/completions \
   -H 'Content-Type: application/json' \
-  -d '{"messages":[{"role":"user","content":"Hello from my Mac"}]}'
-
-<span class="c"># or from the terminal</span>
-mlxpress search qwen 4bit
-mlxpress pull mlx-community/Qwen3-0.6B-4bit
-mlxpress set-default mlx-community/Qwen3-0.6B-4bit</pre>
+  -d '{"model":"mlx-community/Qwen3-0.6B-4bit","messages":[{"role":"user","content":"Hello"}]}'</pre>
   </section>
 
   <section id="faq">
-    <h2>Questions.</h2>
-    <p class="sub">The short answers. The <a href="https://github.com/vahe-evoyan/mlxpress#readme">README</a> has the long ones.</p>
+    <h2>Frequently asked questions</h2>
+    <p class="sub">See the <a href="https://github.com/vahe-evoyan/mlxpress#use">CLI reference</a> or the <a href="llms.txt">plain-text guide for AI agents</a>.</p>
     <div class="faq">
       <div>
-        <h3>What does it need?</h3>
-        <p>A Mac with Apple silicon and macOS 26 or later. Models need memory: a 4-bit 8B model wants about 6 GB, a 30B one about 20 GB. MLXpress tells you before you download.</p>
+        <h3>Which Macs can run MLXpress?</h3>
+        <p>MLXpress requires Apple silicon and macOS 26 or later. Memory needs vary by model. Discover estimates whether a model will fit before you download it.</p>
       </div>
       <div>
         <h3>What does it install?</h3>
         <p>The app, the <code>mlxpress</code> CLI, Homebrew's uv, and MLX-LM as a uv tool in <code>~/.local/share/uv/tools</code>. Models go to the standard Hugging Face cache.</p>
       </div>
       <div>
-        <h3>Does anything leave my Mac?</h3>
-        <p>Only requests to Hugging Face to search and download models, and, during setup, downloads of Python and MLX-LM by uv. Inference runs locally; MLXpress has no accounts, analytics or telemetry.</p>
+        <h3>Can I run a local LLM offline?</h3>
+        <p>Yes. Setup, search and downloads need internet access. After that, MLX-LM can serve a downloaded model on your Mac offline. MLXpress has no accounts, analytics or telemetry.</p>
       </div>
       <div>
         <h3>Which models work?</h3>
-        <p>Anything MLX-LM can load: Qwen, Llama, Gemma, Mistral, DeepSeek, SmolLM and more. MLXpress only installs official MLX-LM releases.</p>
+        <p>Look for MLX builds of Qwen, Llama, Gemma, Mistral or DeepSeek on Hugging Face. Discover checks the model architecture against your installed MLX-LM release.</p>
+      </div>
+      <div>
+        <h3>How do I use a local model in OpenCode?</h3>
+        <p>Choose the model in Library, enable <b>Available in OpenCode</b> and restart OpenCode. Select the model under the MLX provider while the server is running.</p>
+      </div>
+      <div>
+        <h3>Do I need OpenCode?</h3>
+        <p>No. You can use the <a href="#api">local chat API</a> directly or connect another client that lets you set a custom OpenAI-compatible base URL.</p>
       </div>
       <div>
         <h3>Is the app safe to open?</h3>
@@ -275,11 +329,14 @@ mlxpress set-default mlx-community/Qwen3-0.6B-4bit</pre>
       </div>
       <div>
         <h3>How do I remove it?</h3>
-        <p><code>brew uninstall --cask --zap mlxpress</code> removes the app and stops the server. Your models stay; delete them in MLXpress first if you want the space back.</p>
+        <p><code>brew uninstall --cask --zap mlxpress</code> removes the app and stops the server. Your downloaded models stay in the Hugging Face cache.</p>
       </div>
     </div>
   </section>
 
+</main>
+
+<div class="wrap">
   <footer>
     <span>MLXpress is made by <a href="https://github.com/vahe-evoyan">Vahe Evoyan</a>. Not affiliated with Apple or Hugging Face.</span>
     <span><a href="https://github.com/vahe-evoyan/mlxpress">Source</a> · <a href="https://github.com/vahe-evoyan/mlxpress/blob/main/LICENSE">MIT License</a> · <a href="https://github.com/vahe-evoyan/mlxpress/issues">Issues</a> · <a href="https://github.com/vahe-evoyan/homebrew-tap">Homebrew tap</a></span>

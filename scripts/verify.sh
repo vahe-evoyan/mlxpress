@@ -36,6 +36,9 @@ go tool cover -func=dist/coverage.out | tail -n 1
 step "agent config"
 scripts/check-agent-config.sh
 
+step "site previews and discovery"
+python3 scripts/check-site.py
+
 step "actionlint"
 if command -v actionlint >/dev/null; then actionlint; else echo "skipped: actionlint not installed (CI runs it)"; fi
 

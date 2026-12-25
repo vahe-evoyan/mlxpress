@@ -1,0 +1,25 @@
+# MLXpress
+
+> MLXpress is a free, MIT-licensed menu bar app and command-line tool for running local large language models with Apple MLX. It requires Apple silicon and macOS 26 or later.
+
+MLXpress downloads MLX models from Hugging Face and serves them locally with MLX-LM. OpenCode is optional. Other clients can send OpenAI-compatible chat requests to the local server.
+
+## Getting started
+
+- [Install MLXpress](https://vahe-evoyan.github.io/mlxpress/#install) with `brew install --cask vahe-evoyan/tap/mlxpress`. This installs the app, CLI and uv.
+- [First-run walkthrough](https://github.com/vahe-evoyan/mlxpress/blob/main/docs/walkthrough.md) covers setup, downloads and testing. Use Set Up MLXpress or `mlxpress setup` to install MLX-LM.
+- [GitHub releases](https://github.com/vahe-evoyan/mlxpress/releases/latest) include a signed and notarized app archive and SHA-256 checksum.
+
+## CLI and local API
+
+- [Command reference](https://github.com/vahe-evoyan/mlxpress#use) covers model discovery, downloads and OpenCode registration.
+- [Local API example](https://vahe-evoyan.github.io/mlxpress/#api) shows how to start the server and send a chat request. The default base URL is `http://127.0.0.1:8090/v1`.
+- [Configuration and storage](https://github.com/vahe-evoyan/mlxpress#how-it-works) explains the Hugging Face cache, OpenCode provider and launchd agent.
+
+Read-only commands for automation include `mlxpress setup --check --json`, `mlxpress list --json` and `mlxpress status --json`. Pulling a model downloads files and normally registers it in OpenCode. Use `mlxpress pull --no-register <repo>` to skip registration. Setting a default model creates or restarts the local server.
+
+## Project
+
+- [MLXpress website](https://vahe-evoyan.github.io/mlxpress/)
+- [Source code and documentation](https://github.com/vahe-evoyan/mlxpress)
+- [Issue tracker](https://github.com/vahe-evoyan/mlxpress/issues)
