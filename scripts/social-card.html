@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- Render at 1200 × 630 CSS pixels and 1× scale on macOS to update site/assets/mlxpress-social.png. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>MLXpress sharing card</title>
+<style>
+  body {
+    margin: 0;
+    width: 1200px;
+    height: 630px;
+    text-align: center;
+    font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    color: #21142f;
+    background:
+      radial-gradient(ellipse at 50% 48%, white, #fff8fb99 45%, transparent 72%),
+      linear-gradient(118deg, #b4a2ff, #efdfff 35%, #ffe4ea 62%, #ffb377);
+  }
+  svg { position: absolute; inset: 0; z-index: -1; }
+  img { margin-top: 42px; width: 330px; filter: drop-shadow(0 16px 22px #64336b35); }
+  h1 { margin: -8px 0 21px; font-size: 112px; line-height: 1; letter-spacing: -.016em; font-weight: 800; }
+  p { margin: 0; font-size: 46px; font-weight: 550; letter-spacing: -.008em; color: #503d60; }
+</style>
+<svg viewBox="0 0 1200 630" width="1200" height="630" fill="url(#ribbon)" aria-hidden="true">
+  <defs>
+    <linearGradient id="ribbon" gradientUnits="userSpaceOnUse" x1="30" y1="0" x2="1180" y2="630">
+      <stop stop-color="#693cf9"/>
+      <stop offset=".32" stop-color="#b646ef"/>
+      <stop offset=".64" stop-color="#f93a85"/>
+      <stop offset="1" stop-color="#ff8a22"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#fff" stroke-opacity=".5" stroke-width="2">
+    <path opacity=".24" d="M-10 565 C420 388 90 120 492 -5 H-10Z M1210 30 C865 180 1070 585 620 635 H1210Z"/>
+    <path opacity=".44" d="M-10 459 C270 333 118 84 336 -5 H-10Z M1210 180 C895 313 1140 495 814 635 H1210Z"/>
+    <path d="M-10 329 C180 224 77 58 200 -5 H-10Z M1210 340 C1056 423 1144 570 966 635 H1210Z"/>
+  </g>
+</svg>
+<img src="../site/assets/icon.png" alt="">
+<h1>MLXpress</h1>
+<p>Run LLMs on your Mac</p>
+</html>
